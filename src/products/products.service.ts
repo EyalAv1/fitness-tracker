@@ -11,8 +11,13 @@ type FoodSummary = {
   barcode?: string | null;
   brand?: string | null;
   name: string;
+  servingName?: string | null;
+  servingWeightGrams?: number | null;
+  servingSize?: string | null;
   caloriesPer100g?: number;
   proteinPer100g?: number;
+  caloriesPerServing?: number | null;
+  proteinPerServing?: number | null;
   unitName?: string | null;
   gramsPerUnit?: number | null;
   caloriesPerUnit?: number | null;
@@ -26,11 +31,98 @@ type FoodSummary = {
 export class ProductsService {
   constructor(private prisma: PrismaService) {}
 
+  private normalizeBarcode(barcode: string) {
+    const normalized = String(barcode || "").trim();
+    if (!normalized) {
+      throw new BadRequestException("Barcode is required");
+    }
+
+    const digitsOnly = normalized.replace(/[^\d]/g, "");
+    return digitsOnly || normalized;
+  }
+
+  private toFiniteNumber(value: unknown) {
+    const parsed = Number.parseFloat(String(value ?? ""));
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  private toNullableFiniteNumber(value: unknown) {
+    const parsed = Number.parseFloat(String(value ?? ""));
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  private parseServingSizeGrams(servingSize: unknown) {
+    const raw = String(servingSize || "").trim();
+    if (!raw) {
+      return null;
+    }
+
+    const gramsMatch = raw.match(/([\d.,]+)\s*g/i);
+    if (!gramsMatch) {
+      return null;
+    }
+
+    const parsed = Number.parseFloat(gramsMatch[1].replace(",", "."));
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  private normalizeServingName(value: unknown) {
+    const raw = String(value || "").trim();
+    if (!raw) {
+      return null;
+    }
+
+    const normalized = raw
+      .replace(/^\d+(?:[.,]\d+)?\s*/i, "")
+      .replace(/\(.*?\)/g, "")
+      .trim();
+
+    return normalized || raw;
+  }
+
+  private normalizeServingWeightGrams(value: unknown, throwOnInvalid = false) {
+    if (value === undefined || value === null || value === "") {
+      return null;
+    }
+
+    const raw = String(value).trim();
+    const numericToken = raw.match(/[\d.,]+/)?.[0] || raw;
+    const parsed = Number(numericToken.replace(",", "."));
+
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      if (throwOnInvalid) {
+        throw new BadRequestException(
+          "servingWeightGrams must be greater than zero when provided",
+        );
+      }
+      return null;
+    }
+
+    return parsed;
+  }
+
+  private normalizeServingFields(data: any, existing?: any) {
+    const servingNameRaw =
+      data?.servingName !== undefined
+        ? String(data?.servingName || "").trim()
+        : (existing?.servingName ?? null);
+
+    return {
+      servingName: this.normalizeServingName(servingNameRaw),
+      servingWeightGrams:
+        data?.servingWeightGrams !== undefined
+          ? this.normalizeServingWeightGrams(data?.servingWeightGrams, true)
+          : this.normalizeServingWeightGrams(existing?.servingWeightGrams),
+    };
+  }
+
   private toIngredientSummary(ingredient: any): FoodSummary {
     return {
       id: ingredient.id,
       kind: "ingredient",
       name: ingredient.name,
+      servingName: ingredient.servingName,
+      servingWeightGrams: ingredient.servingWeightGrams,
       caloriesPer100g: ingredient.caloriesPer100g,
       proteinPer100g: ingredient.proteinPer100g,
       unitName: ingredient.unitName,
@@ -49,8 +141,13 @@ export class ProductsService {
       barcode: barcodeProduct.barcode,
       brand: barcodeProduct.brand,
       name: barcodeProduct.name,
+      servingName: barcodeProduct.servingName,
+      servingWeightGrams: barcodeProduct.servingWeightGrams,
+      servingSize: barcodeProduct.servingSize,
       caloriesPer100g: barcodeProduct.caloriesPer100g,
       proteinPer100g: barcodeProduct.proteinPer100g,
+      caloriesPerServing: barcodeProduct.caloriesPerServing,
+      proteinPerServing: barcodeProduct.proteinPerServing,
       createdAt: barcodeProduct.createdAt,
     };
   }
@@ -71,11 +168,100 @@ export class ProductsService {
     };
   }
 
-  private async findBarcodeProductEntity(barcode: string) {
-    const normalized = barcode.trim();
-    if (!normalized) {
-      throw new BadRequestException("Barcode is required");
+  private async fetchOpenFoodFactsBarcodeProduct(barcode: string) {
+    const endpoints = [
+      "https://world.openfoodfacts.org",
+      "https://world.openfoodfacts.net",
+    ];
+
+    let result: any = null;
+
+    for (const baseUrl of endpoints) {
+      try {
+        const response = await fetch(
+          `${baseUrl}/api/v2/product/${barcode}.json`,
+          {
+            headers: {
+              "User-Agent": "fitness-tracker/1.0 (scan lookup)",
+              Accept: "application/json",
+            },
+          },
+        );
+
+        if (!response.ok) {
+          continue;
+        }
+
+        result = await response.json();
+        if (result?.status === 1 && result?.product) {
+          break;
+        }
+      } catch (error) {
+        console.error(`Open Food Facts lookup failed at ${baseUrl}`, error);
+      }
     }
+
+    if (result?.status !== 1 || !result?.product) {
+      return null;
+    }
+
+    const product = result.product;
+    const caloriesPer100g = this.toFiniteNumber(
+      product.nutriments?.["energy-kcal_100g"],
+    );
+    const proteinPer100g = this.toFiniteNumber(
+      product.nutriments?.proteins_100g,
+    );
+    const servingSize = String(product.serving_size || "").trim() || null;
+    const servingText =
+      String(
+        product.serving_text || product.serving_description || "",
+      ).trim() || null;
+    const servingName = this.normalizeServingName(servingText || servingSize);
+    const servingQuantityGrams = this.normalizeServingWeightGrams(
+      product.serving_quantity,
+    );
+    const servingSizeGrams = this.parseServingSizeGrams(servingSize);
+    const servingWeightGrams = servingQuantityGrams || servingSizeGrams;
+
+    let caloriesPerServing = this.toNullableFiniteNumber(
+      product.nutriments?.["energy-kcal_serving"],
+    );
+    let proteinPerServing = this.toNullableFiniteNumber(
+      product.nutriments?.proteins_serving,
+    );
+
+    if (servingWeightGrams) {
+      if (caloriesPerServing === null && caloriesPer100g >= 0) {
+        caloriesPerServing = (caloriesPer100g * servingWeightGrams) / 100;
+      }
+      if (proteinPerServing === null && proteinPer100g >= 0) {
+        proteinPerServing = (proteinPer100g * servingWeightGrams) / 100;
+      }
+    }
+
+    return {
+      barcode,
+      brand: String(product.brands || product.brand || "").trim() || null,
+      name:
+        String(
+          product.product_name ||
+            product.product_name_en ||
+            product.generic_name ||
+            barcode,
+        ).trim() || barcode,
+      servingName,
+      servingWeightGrams,
+      servingSize,
+      caloriesPer100g,
+      proteinPer100g,
+      caloriesPerServing,
+      proteinPerServing,
+    };
+  }
+
+  private async findBarcodeProductEntity(barcode: string) {
+    const normalized = this.normalizeBarcode(barcode);
 
     const existing = await this.prisma.barcodeProduct.findUnique({
       where: { barcode: normalized },
@@ -85,30 +271,12 @@ export class ProductsService {
     }
 
     try {
-      const response = await fetch(
-        `https://world.openfoodfacts.org/api/v2/product/${normalized}.json`,
-      );
-      const result = await response.json();
+      const externalProduct =
+        await this.fetchOpenFoodFactsBarcodeProduct(normalized);
 
-      if (result.status === 1 && result.product) {
-        const p = result.product;
-        const caloriesRaw =
-          p.nutriments?.["energy-kcal_100g"] ||
-          p.nutriments?.["energy-kcal"] ||
-          0;
-        const proteinRaw =
-          p.nutriments?.proteins_100g || p.nutriments?.proteins || 0;
-        const caloriesPer100g = Number.parseFloat(String(caloriesRaw)) || 0;
-        const proteinPer100g = Number.parseFloat(String(proteinRaw)) || 0;
-
+      if (externalProduct) {
         return await this.prisma.barcodeProduct.create({
-          data: {
-            barcode: normalized,
-            brand: p.brands || p.brand || null,
-            name: p.product_name || "Unknown",
-            caloriesPer100g,
-            proteinPer100g,
-          },
+          data: externalProduct as any,
         });
       }
     } catch (error) {
@@ -258,6 +426,7 @@ export class ProductsService {
       throw new BadRequestException("Name is required");
     }
     const normalized = this.normalizeIngredientNutrition(data);
+    const servingDefaults = this.normalizeServingFields(data);
 
     const existing = await this.prisma.ingredient.findFirst({
       where: { name: { equals: name, mode: "insensitive" } },
@@ -268,6 +437,8 @@ export class ProductsService {
         where: { id: existing.id },
         data: {
           name,
+          servingName: servingDefaults.servingName,
+          servingWeightGrams: servingDefaults.servingWeightGrams,
           caloriesPer100g: normalized.caloriesPer100g,
           proteinPer100g: normalized.proteinPer100g,
           unitName: normalized.unitName,
@@ -275,13 +446,15 @@ export class ProductsService {
           caloriesPerUnit: normalized.caloriesPerUnit,
           proteinPerUnit: normalized.proteinPerUnit,
           isCustom: data?.isCustom ?? true,
-        },
+        } as any,
       });
     }
 
     return this.prisma.ingredient.create({
       data: {
         name,
+        servingName: servingDefaults.servingName,
+        servingWeightGrams: servingDefaults.servingWeightGrams,
         caloriesPer100g: normalized.caloriesPer100g,
         proteinPer100g: normalized.proteinPer100g,
         unitName: normalized.unitName,
@@ -289,7 +462,7 @@ export class ProductsService {
         caloriesPerUnit: normalized.caloriesPerUnit,
         proteinPerUnit: normalized.proteinPerUnit,
         isCustom: data?.isCustom ?? true,
-      },
+      } as any,
     });
   }
 
@@ -306,6 +479,7 @@ export class ProductsService {
     }
 
     const normalized = this.normalizeIngredientNutrition(data, existing);
+    const servingDefaults = this.normalizeServingFields(data, existing);
 
     const duplicate = await this.prisma.ingredient.findFirst({
       where: {
@@ -322,6 +496,8 @@ export class ProductsService {
       where: { id },
       data: {
         name,
+        servingName: servingDefaults.servingName,
+        servingWeightGrams: servingDefaults.servingWeightGrams,
         caloriesPer100g: normalized.caloriesPer100g,
         proteinPer100g: normalized.proteinPer100g,
         unitName: normalized.unitName,
@@ -329,7 +505,7 @@ export class ProductsService {
         caloriesPerUnit: normalized.caloriesPerUnit,
         proteinPerUnit: normalized.proteinPerUnit,
         isCustom: data?.isCustom ?? existing.isCustom,
-      },
+      } as any,
     });
   }
 
@@ -438,10 +614,12 @@ export class ProductsService {
     return this.prisma.ingredient.create({
       data: {
         name: barcodeProduct.name,
+        servingName: barcodeProduct.servingName,
+        servingWeightGrams: barcodeProduct.servingWeightGrams,
         caloriesPer100g: barcodeProduct.caloriesPer100g,
         proteinPer100g: barcodeProduct.proteinPer100g,
         isCustom: false,
-      },
+      } as any,
     });
   }
 
@@ -454,6 +632,8 @@ export class ProductsService {
     name?: string;
     caloriesPer100g?: number;
     proteinPer100g?: number;
+    servingName?: string;
+    servingWeightGrams?: number;
     unitName?: string;
     gramsPerUnit?: number;
     caloriesPerUnit?: number;
@@ -504,6 +684,8 @@ export class ProductsService {
         name: normalizedName,
         caloriesPer100g: options.caloriesPer100g ?? 0,
         proteinPer100g: options.proteinPer100g ?? 0,
+        servingName: options.servingName,
+        servingWeightGrams: options.servingWeightGrams,
         unitName: options.unitName,
         gramsPerUnit: options.gramsPerUnit,
         caloriesPerUnit: options.caloriesPerUnit,
@@ -527,6 +709,8 @@ export class ProductsService {
     name?: string;
     caloriesPer100g?: number;
     proteinPer100g?: number;
+    servingName?: string;
+    servingWeightGrams?: number;
     unitName?: string;
     gramsPerUnit?: number;
     caloriesPerUnit?: number;
@@ -582,6 +766,10 @@ export class ProductsService {
             caloriesPerUnit: options.caloriesPerUnit,
             proteinPerUnit: options.proteinPerUnit,
           }),
+          ...this.normalizeServingFields({
+            servingName: options.servingName,
+            servingWeightGrams: options.servingWeightGrams,
+          }),
           isCustom: true,
         },
       });
@@ -593,10 +781,7 @@ export class ProductsService {
   }
 
   async createBarcodeProduct(data: any) {
-    const barcode = String(data?.barcode || "").trim();
-    if (!barcode) {
-      throw new BadRequestException("Barcode is required");
-    }
+    const barcode = this.normalizeBarcode(data?.barcode);
 
     const name = String(data?.name || "").trim();
     if (!name) {
@@ -605,6 +790,22 @@ export class ProductsService {
 
     const caloriesPer100g = Number(data?.caloriesPer100g);
     const proteinPer100g = Number(data?.proteinPer100g);
+    const servingSize = String(data?.servingSize || "").trim() || null;
+    const servingName = this.normalizeServingName(data?.servingName);
+    const servingWeightGrams = this.normalizeServingWeightGrams(
+      data?.servingWeightGrams,
+      true,
+    );
+    const caloriesPerServingInput = data?.caloriesPerServing;
+    const proteinPerServingInput = data?.proteinPerServing;
+    const caloriesPerServing =
+      caloriesPerServingInput !== undefined && caloriesPerServingInput !== null
+        ? Number(caloriesPerServingInput)
+        : null;
+    const proteinPerServing =
+      proteinPerServingInput !== undefined && proteinPerServingInput !== null
+        ? Number(proteinPerServingInput)
+        : null;
 
     if (!Number.isFinite(caloriesPer100g) || caloriesPer100g < 0) {
       throw new BadRequestException("Calories per 100g is required");
@@ -612,6 +813,24 @@ export class ProductsService {
 
     if (!Number.isFinite(proteinPer100g) || proteinPer100g < 0) {
       throw new BadRequestException("Protein per 100g is required");
+    }
+
+    if (
+      caloriesPerServing !== null &&
+      (!Number.isFinite(caloriesPerServing) || caloriesPerServing < 0)
+    ) {
+      throw new BadRequestException(
+        "Calories per serving must be zero or greater",
+      );
+    }
+
+    if (
+      proteinPerServing !== null &&
+      (!Number.isFinite(proteinPerServing) || proteinPerServing < 0)
+    ) {
+      throw new BadRequestException(
+        "Protein per serving must be zero or greater",
+      );
     }
 
     const existing = await this.prisma.barcodeProduct.findUnique({
@@ -627,9 +846,14 @@ export class ProductsService {
         barcode,
         brand: data?.brand || null,
         name,
+        servingName,
+        servingWeightGrams,
+        servingSize,
         caloriesPer100g,
         proteinPer100g,
-      },
+        caloriesPerServing,
+        proteinPerServing,
+      } as any,
     });
 
     return this.toBarcodeSummary(created);

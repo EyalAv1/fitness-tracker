@@ -266,6 +266,27 @@ textarea:focus {
   padding-left: 18px;
 }
 
+.barcode-scanner-region {
+  color: #e5e7eb;
+}
+
+.barcode-scanner-region video {
+  width: 100% !important;
+  border-radius: 18px;
+  object-fit: cover;
+}
+
+.barcode-scanner-region__dashboard,
+.barcode-scanner-region [id*="reader__dashboard"] {
+  color: #e5e7eb;
+}
+
+.barcode-scanner-region select,
+.barcode-scanner-region button,
+.barcode-scanner-region input {
+  border-radius: 14px;
+}
+
 @media (max-width: 900px) {
   .app-frame {
     grid-template-columns: 1fr;
