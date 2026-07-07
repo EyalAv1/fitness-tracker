@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ApiError, logsApi, foodsApi, mealsApi, productsApi } from "../api";
 import BarcodeScannerModal from "../components/BarcodeScannerModal";
 
@@ -38,6 +39,9 @@ type MealIngredientLocal = {
 };
 
 export default function FoodPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
   // Search state
   const [searchInput, setSearchInput] = useState("");
   const [searchTab, setSearchTab] = useState<
@@ -182,6 +186,17 @@ export default function FoodPage() {
   useEffect(() => {
     loadDashboard();
   }, [date]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("scan") !== "1") {
+      return;
+    }
+
+    setMessage("");
+    setIsScannerOpen(true);
+    navigate(location.pathname, { replace: true });
+  }, [location.pathname, location.search, navigate]);
 
   useEffect(() => {
     if (!showBarcodeCreator) {
