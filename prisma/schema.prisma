@@ -1,0 +1,107 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum ProgressGoal {
+  GET_IN_SHAPE
+  GAIN_MUSCLE
+  BOTH
+}
+
+model User {
+  id                  String       @id @default(uuid())
+  email               String       @unique
+  name                String?
+  password            String?
+  progressGoal        ProgressGoal
+  weightKg            Float
+  heightCm            Float
+  age                 Int
+  gender              String       
+  autoCalculate       Boolean      @default(true)
+  customCalorieGoal   Int?
+  customProteinGoal   Int?
+  dailyLogs           DailyLog[]
+  customMeals         Meal[]
+}
+
+model BarcodeProduct {
+  id              String   @id @default(uuid())
+  barcode         String   @unique
+  brand           String?
+  name            String
+  caloriesPer100g Float
+  proteinPer100g  Float
+  createdAt       DateTime @default(now())
+
+  logEntries      LogEntry[]
+}
+
+model Ingredient {
+  id              String   @id @default(uuid())
+  name            String   @unique
+  caloriesPer100g Float
+  proteinPer100g  Float
+  unitName        String?
+  gramsPerUnit    Float?
+  caloriesPerUnit Float?
+  proteinPerUnit  Float?
+  isCustom        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  mealIngredients MealIngredient[]
+  logEntries      LogEntry[]
+}
+
+model DailyLog {
+  id           String     @id @default(uuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id])
+  date         String     
+  isWorkoutDay Boolean    @default(false)
+  entries      LogEntry[]
+  @@unique([userId, date])
+}
+
+model LogEntry {
+  id               String          @id @default(uuid())
+  dailyLogId       String
+  dailyLog         DailyLog        @relation(fields: [dailyLogId], references: [id], onDelete: Cascade)
+
+  barcodeProductId String?
+  barcodeProduct   BarcodeProduct? @relation(fields: [barcodeProductId], references: [id], onDelete: SetNull)
+
+  ingredientId     String?
+  ingredient       Ingredient?     @relation(fields: [ingredientId], references: [id], onDelete: SetNull)
+
+  mealId           String?
+  meal             Meal?           @relation(fields: [mealId], references: [id], onDelete: SetNull)
+
+  grams            Float
+  createdAt        DateTime        @default(now())
+}
+
+model Meal {
+  id          String           @id @default(uuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  createdAt   DateTime         @default(now())
+
+  ingredients MealIngredient[]
+  logEntries  LogEntry[]
+}
+
+model MealIngredient {
+  id           String     @id @default(uuid())
+  mealId       String
+  meal         Meal       @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  ingredientId String
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+  grams        Float
+}

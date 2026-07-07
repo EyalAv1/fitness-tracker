@@ -1,0 +1,54 @@
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+
+@Injectable()
+export class UsersService {
+  constructor(private prisma: PrismaService) {}
+
+  async createUser(data: any) {
+    return this.prisma.user.create({ data });
+  }
+
+  async getUserById(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException("User not found");
+    return user;
+  }
+
+  async getUserByEmail(email: string) {
+    return this.prisma.user.findUnique({ where: { email } });
+  }
+
+  async updateUser(userId: string, data: any) {
+    return this.prisma.user.update({ where: { id: userId }, data });
+  }
+
+  async getUserDashboardSettings(userId: string, isWorkoutDay: boolean) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new Error("User not found");
+    if (!user.autoCalculate)
+      return {
+        calorieGoal: user.customCalorieGoal,
+        proteinGoal: user.customProteinGoal,
+      };
+
+    let bmr = 10 * user.weightKg + 6.25 * user.heightCm - 5 * user.age;
+    bmr = user.gender === "MALE" ? bmr + 5 : bmr - 161;
+    let tdee = bmr * 1.2;
+    if (isWorkoutDay) tdee += 350;
+
+    let calorieGoal = Math.round(tdee);
+    let proteinGoal = Math.round(user.weightKg * 2);
+
+    if (user.progressGoal === "GAIN_MUSCLE") {
+      calorieGoal += 300;
+      proteinGoal = Math.round(user.weightKg * 2.2);
+    } else if (user.progressGoal === "GET_IN_SHAPE") {
+      calorieGoal -= 400;
+      proteinGoal = Math.round(user.weightKg * 2.0);
+    } else if (user.progressGoal === "BOTH") {
+      proteinGoal = Math.round(user.weightKg * 2.2);
+    }
+    return { calorieGoal, proteinGoal };
+  }
+}
