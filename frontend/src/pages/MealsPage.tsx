@@ -18,18 +18,50 @@ export default function MealsPage() {
   const addMealToLog = async (meal: any) => {
     setMessage("");
     try {
-      // Add all ingredients from the meal to today's log
-      for (const ingredient of meal.ingredients || []) {
-        await logsApi.addEntry({
-          date,
-          productId: ingredient.product.id,
-          grams: ingredient.grams,
-        });
-      }
+      await logsApi.addEntry({
+        date,
+        mealId: meal.id,
+      });
       setMessage(`Added "${meal.name}" to ${date}`);
     } catch (err: any) {
       setMessage(err.message || "Unable to add meal");
     }
+  };
+
+  const getMealCalories = (meal: any) => {
+    if (typeof meal?.totalCalories === "number") {
+      return Math.round(meal.totalCalories);
+    }
+
+    const ingredients = Array.isArray(meal?.ingredients)
+      ? meal.ingredients
+      : [];
+    return Math.round(
+      ingredients.reduce((sum: number, item: any) => {
+        const food = item?.ingredient ?? item?.product;
+        const caloriesPer100g = Number(food?.caloriesPer100g || 0);
+        const grams = Number(item?.grams || 0);
+        return sum + (caloriesPer100g * grams) / 100;
+      }, 0),
+    );
+  };
+
+  const getMealProtein = (meal: any) => {
+    if (typeof meal?.totalProtein === "number") {
+      return Math.round(meal.totalProtein);
+    }
+
+    const ingredients = Array.isArray(meal?.ingredients)
+      ? meal.ingredients
+      : [];
+    return Math.round(
+      ingredients.reduce((sum: number, item: any) => {
+        const food = item?.ingredient ?? item?.product;
+        const proteinPer100g = Number(food?.proteinPer100g || 0);
+        const grams = Number(item?.grams || 0);
+        return sum + (proteinPer100g * grams) / 100;
+      }, 0),
+    );
   };
 
   return (
@@ -74,22 +106,15 @@ export default function MealsPage() {
               </thead>
               <tbody>
                 {meals.map((meal) => {
-                  const totalCals = (meal.ingredients || []).reduce(
-                    (sum: number, ing: any) =>
-                      sum + (ing.product.caloriesPer100g * ing.grams) / 100,
-                    0,
-                  );
-                  const totalProtein = (meal.ingredients || []).reduce(
-                    (sum: number, ing: any) =>
-                      sum + (ing.product.proteinPer100g * ing.grams) / 100,
-                    0,
-                  );
+                  const ingredientCount = Array.isArray(meal.ingredients)
+                    ? meal.ingredients.length
+                    : 0;
                   return (
                     <tr key={meal.id}>
                       <td>{meal.name}</td>
-                      <td>{(meal.ingredients || []).length} items</td>
-                      <td>{Math.round(totalCals)}</td>
-                      <td>{Math.round(totalProtein)}</td>
+                      <td>{ingredientCount} items</td>
+                      <td>{getMealCalories(meal)}</td>
+                      <td>{getMealProtein(meal)}</td>
                       <td>
                         <button
                           className="button button-secondary"

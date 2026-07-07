@@ -2,6 +2,7 @@
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background: #f4f7fb;
   color: #111827;
+  color-scheme: light;
 }
 
 * {
@@ -12,6 +13,10 @@ html, body, #root {
   min-height: 100%;
   margin: 0;
   background: #f4f7fb;
+}
+
+body {
+  overflow-x: hidden;
 }
 
 button, input, select, textarea {
@@ -29,6 +34,10 @@ button {
 }
 
 .sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
   background: #111827;
   color: white;
   padding: 32px 24px;
@@ -47,17 +56,53 @@ button {
   gap: 12px;
 }
 
-.sidebar a {
+.sidebar-link {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   color: #d1d5db;
   text-decoration: none;
   padding: 10px 14px;
   border-radius: 12px;
+  text-align: left;
+  width: 100%;
+  transition: background-color 0.15s ease, color 0.15s ease,
+    transform 0.15s ease, border-color 0.15s ease;
 }
 
-.sidebar a:hover,
-.sidebar a:focus {
+.sidebar-link svg,
+.mobile-nav__item svg,
+.mobile-nav__scan svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.sidebar-link:hover,
+.sidebar-link:focus-visible {
   background: rgba(255, 255, 255, 0.08);
   color: white;
+}
+
+.sidebar-link.active,
+.sidebar-link--scan.active {
+  background: rgba(124, 58, 237, 0.18);
+  color: white;
+  border-color: rgba(196, 181, 253, 0.4);
+}
+
+.sidebar-link--scan {
+  margin-top: 4px;
+  border-color: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.sidebar-link--scan:hover,
+.sidebar-link--scan:focus-visible {
+  background: rgba(124, 58, 237, 0.14);
 }
 
 .sidebar-footer {
@@ -73,6 +118,10 @@ button {
 
 .main-content {
   padding: 32px;
+}
+
+.mobile-nav {
+  display: none;
 }
 
 .page-shell {
@@ -162,6 +211,13 @@ textarea:focus {
 
 .button:hover {
   background: #6d28d9;
+}
+
+.button:active,
+.sidebar-link:active,
+.mobile-nav__item:active,
+.mobile-nav__scan:active {
+  transform: translateY(1px);
 }
 
 .button-secondary {
@@ -292,19 +348,110 @@ textarea:focus {
     grid-template-columns: 1fr;
   }
   .sidebar {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: space-between;
+    display: none;
   }
-  .sidebar nav {
+  .main-content {
+    padding: 20px 16px calc(112px + env(safe-area-inset-bottom));
+  }
+  .mobile-nav {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+    pointer-events: none;
+  }
+
+  .mobile-nav__panel {
+    pointer-events: auto;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+    border-radius: 26px;
+    background: rgba(17, 24, 39, 0.94);
+    box-shadow: 0 -18px 40px rgba(15, 23, 42, 0.22);
+    backdrop-filter: blur(18px);
+  }
+
+  .mobile-nav__item,
+  .mobile-nav__scan {
+    appearance: none;
+    border: none;
     width: 100%;
+    min-height: 62px;
+    border-radius: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    color: #cbd5e1;
+    background: transparent;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    text-decoration: none;
+  }
+
+  .mobile-nav__item.active {
+    background: rgba(255, 255, 255, 0.09);
+    color: white;
+  }
+
+  .mobile-nav__scan {
+    transform: translateY(-18px);
+    min-height: 78px;
+    border: 3px solid rgba(255, 255, 255, 0.92);
+    border-radius: 24px;
+    color: white;
+    background: linear-gradient(135deg, #8b5cf6, #d946ef);
+    box-shadow: 0 16px 28px rgba(139, 92, 246, 0.38);
+  }
+
+  .mobile-nav__scan.active {
+    box-shadow: 0 18px 32px rgba(124, 58, 237, 0.44);
   }
   .page-header {
     flex-direction: column;
+  }
+  .page-header h1 {
+    font-size: 1.7rem;
+  }
+  .card {
+    padding: 18px;
+    border-radius: 22px;
   }
   .grid-col-2,
   .grid-col-3,
   .grid-col-4 {
     grid-template-columns: 1fr;
+  }
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+  .button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .mobile-nav__panel {
+    gap: 6px;
+    padding: 8px;
+    border-radius: 24px;
+  }
+
+  .mobile-nav__item,
+  .mobile-nav__scan {
+    min-height: 58px;
+    font-size: 0.68rem;
+  }
+
+  .mobile-nav__scan {
+    min-height: 72px;
+    transform: translateY(-14px);
   }
 }
