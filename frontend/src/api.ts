@@ -1,6 +1,18 @@
 const apiBase = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
 const tokenKey = "fitness_token";
 
+export class ApiError extends Error {
+  status: number;
+  body: unknown;
+
+  constructor(message: string, status: number, body?: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.body = body;
+  }
+}
+
 function getToken() {
   return localStorage.getItem(tokenKey);
 }
@@ -31,7 +43,30 @@ async function request(path: string, options: RequestInit = {}) {
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(errorText || "Request failed");
+    let errorBody: unknown = errorText;
+    let message = "Request failed";
+
+    if (errorText) {
+      try {
+        errorBody = JSON.parse(errorText);
+        const parsedMessage =
+          typeof errorBody === "object" && errorBody !== null
+            ? (errorBody as { message?: string | string[] }).message
+            : undefined;
+
+        if (Array.isArray(parsedMessage)) {
+          message = parsedMessage.join(", ");
+        } else if (typeof parsedMessage === "string") {
+          message = parsedMessage;
+        } else {
+          message = errorText;
+        }
+      } catch {
+        message = errorText;
+      }
+    }
+
+    throw new ApiError(message, response.status, errorBody);
   }
 
   if (response.status === 204) {

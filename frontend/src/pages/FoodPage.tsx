@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { logsApi, foodsApi, mealsApi } from "../api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, logsApi, foodsApi, mealsApi, productsApi } from "../api";
+import BarcodeScannerModal from "../components/BarcodeScannerModal";
 
 type FoodResult = {
   id: string;
@@ -7,8 +8,13 @@ type FoodResult = {
   name: string;
   barcode?: string | null;
   brand?: string | null;
+  servingName?: string | null;
+  servingWeightGrams?: number | null;
+  servingSize?: string | null;
   caloriesPer100g?: number;
   proteinPer100g?: number;
+  caloriesPerServing?: number | null;
+  proteinPerServing?: number | null;
   unitName?: string | null;
   gramsPerUnit?: number | null;
   caloriesPerUnit?: number | null;
@@ -41,19 +47,27 @@ export default function FoodPage() {
   const [selectedFood, setSelectedFood] = useState<FoodResult | null>(null);
   const [gramsForLog, setGramsForLog] = useState(100);
   const [unitsForLog, setUnitsForLog] = useState(1);
-  const [logMeasureMode, setLogMeasureMode] = useState<"grams" | "units">(
-    "grams",
-  );
+  const [logMeasureMode, setLogMeasureMode] = useState<
+    "grams" | "units" | "servings"
+  >("grams");
 
   // Barcode fallback state
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [showBarcodeCreator, setShowBarcodeCreator] = useState(false);
   const [barcodeCreatorData, setBarcodeCreatorData] = useState({
     barcode: "",
     name: "",
     brand: "",
+    servingName: "",
+    servingWeightGrams: 0,
+    servingSize: "",
     caloriesPer100g: 0,
     proteinPer100g: 0,
+    caloriesPerServing: 0,
+    proteinPerServing: 0,
   });
+  const barcodeCreatorSectionRef = useRef<HTMLElement | null>(null);
+  const barcodeCreatorNameInputRef = useRef<HTMLInputElement | null>(null);
 
   // Meal builder state
   const [buildingMeal, setBuildingMeal] = useState(false);
@@ -73,6 +87,8 @@ export default function FoodPage() {
   >([]);
   const [newIngredientData, setNewIngredientData] = useState({
     name: "",
+    servingName: "",
+    servingWeightGrams: 0,
     caloriesPer100g: 0,
     proteinPer100g: 0,
     unitName: "",
@@ -84,6 +100,8 @@ export default function FoodPage() {
   const [ingredientEditor, setIngredientEditor] = useState<null | {
     id: string;
     name: string;
+    servingName: string;
+    servingWeightGrams: number;
     caloriesPer100g: number;
     proteinPer100g: number;
     unitName: string;
@@ -102,6 +120,55 @@ export default function FoodPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const getServingWeight = useCallback((food?: FoodResult | null) => {
+    if (!food) return null;
+
+    const explicitWeight = Number(food.servingWeightGrams || 0);
+    if (Number.isFinite(explicitWeight) && explicitWeight > 0) {
+      return explicitWeight;
+    }
+
+    const servingText = String(food.servingSize || "").trim();
+    if (servingText) {
+      const gramsMatch = servingText.match(/([\d.,]+)\s*g/i);
+      if (gramsMatch) {
+        const parsed = Number.parseFloat(gramsMatch[1].replace(",", "."));
+        if (Number.isFinite(parsed) && parsed > 0) {
+          return parsed;
+        }
+      }
+    }
+
+    const unitWeight = Number(food.gramsPerUnit || 0);
+    if (Number.isFinite(unitWeight) && unitWeight > 0) {
+      return unitWeight;
+    }
+
+    return null;
+  }, []);
+
+  const getServingLabel = useCallback((food?: FoodResult | null) => {
+    if (!food) return "Serving";
+
+    const explicit = String(food.servingName || "").trim();
+    if (explicit) return explicit;
+
+    if (food.unitName) {
+      const unit = String(food.unitName).trim();
+      if (unit) return unit;
+    }
+
+    const servingText = String(food.servingSize || "").trim();
+    if (!servingText) return "Serving";
+
+    const normalized = servingText
+      .replace(/^\d+(?:[.,]\d+)?\s*/i, "")
+      .replace(/\(.*?\)/g, "")
+      .trim();
+
+    return normalized || "Serving";
+  }, []);
+
   const loadDashboard = async () => {
     try {
       const dashboard = await logsApi.getDashboard(date);
@@ -115,6 +182,92 @@ export default function FoodPage() {
   useEffect(() => {
     loadDashboard();
   }, [date]);
+
+  useEffect(() => {
+    if (!showBarcodeCreator) {
+      return;
+    }
+
+    barcodeCreatorSectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+
+    const focusTimer = window.setTimeout(() => {
+      barcodeCreatorNameInputRef.current?.focus();
+    }, 180);
+
+    return () => window.clearTimeout(focusTimer);
+  }, [showBarcodeCreator]);
+
+  const openQuickBarcodeCreator = useCallback(
+    (barcode: string, nextMessage?: string) => {
+      setIsScannerOpen(false);
+      setSelectedFood(null);
+      setSearchResults([]);
+      setSearchInput(barcode);
+      setShowBarcodeCreator(true);
+      setBarcodeCreatorData((current) => ({
+        ...current,
+        barcode,
+        name: "",
+        brand: "",
+        servingName: "",
+        servingWeightGrams: 0,
+        servingSize: "",
+        caloriesPer100g: 0,
+        proteinPer100g: 0,
+        caloriesPerServing: 0,
+        proteinPerServing: 0,
+      }));
+      setMessage(nextMessage || "Barcode not found. Create it now.");
+    },
+    [],
+  );
+
+  const handleScannedBarcode = useCallback(
+    async (barcode: string) => {
+      setLoading(true);
+      setMessage("");
+
+      try {
+        const product = await productsApi.scanBarcode(barcode);
+        setShowBarcodeCreator(false);
+        setBarcodeCreatorData({
+          barcode: "",
+          name: "",
+          brand: "",
+          servingName: "",
+          servingWeightGrams: 0,
+          servingSize: "",
+          caloriesPer100g: 0,
+          proteinPer100g: 0,
+          caloriesPerServing: 0,
+          proteinPerServing: 0,
+        });
+        setSearchInput(barcode);
+        setSearchResults([product]);
+        setSelectedFood(product);
+        setLogMeasureMode(getServingWeight(product) ? "servings" : "grams");
+        setGramsForLog(100);
+        setUnitsForLog(1);
+        setMessage(`✓ Barcode ${barcode} ready to log`);
+        setIsScannerOpen(false);
+      } catch (err: any) {
+        if (err instanceof ApiError && err.status === 404) {
+          openQuickBarcodeCreator(
+            barcode,
+            "Barcode not found. Finish the quick product creator below.",
+          );
+        } else {
+          setMessage(err.message || "Unable to fetch barcode product");
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [getServingWeight, openQuickBarcodeCreator],
+  );
 
   // Main search in unified hub
   const handleSearch = async (
@@ -137,17 +290,11 @@ export default function FoodPage() {
 
       // Check if it's a barcode lookup and no results
       if (/^\d+$/.test(searchInput) && (!results || results.length === 0)) {
-        // Barcode not found - show creator
-        setBarcodeCreatorData({ ...barcodeCreatorData, barcode: searchInput });
-        setShowBarcodeCreator(true);
-        setMessage("Barcode not found. Create it now.");
+        openQuickBarcodeCreator(searchInput);
       }
     } catch (err: any) {
       if (/^\d+$/.test(searchInput)) {
-        // Barcode lookup failed - show creator
-        setBarcodeCreatorData({ ...barcodeCreatorData, barcode: searchInput });
-        setShowBarcodeCreator(true);
-        setMessage("Barcode not found. Create it now.");
+        openQuickBarcodeCreator(searchInput);
       } else {
         setMessage(err.message || "Search failed");
       }
@@ -162,14 +309,31 @@ export default function FoodPage() {
     setMessage("");
     setLoading(true);
     try {
+      const gramsFromServings =
+        logMeasureMode === "servings" && getServingWeight(selectedFood)
+          ? unitsForLog * Number(getServingWeight(selectedFood))
+          : null;
+
       const payload =
         selectedFood.kind === "meal"
           ? { mealId: selectedFood.id, date }
-          : selectedFood.kind === "barcodeProduct"
-            ? { barcodeProductId: selectedFood.id, grams: gramsForLog, date }
-            : logMeasureMode === "units" && selectedFood.gramsPerUnit
-              ? { ingredientId: selectedFood.id, units: unitsForLog, date }
-              : { ingredientId: selectedFood.id, grams: gramsForLog, date };
+          : gramsFromServings !== null
+            ? selectedFood.kind === "barcodeProduct"
+              ? {
+                  barcodeProductId: selectedFood.id,
+                  grams: Math.max(0, gramsFromServings),
+                  date,
+                }
+              : {
+                  ingredientId: selectedFood.id,
+                  grams: Math.max(0, gramsFromServings),
+                  date,
+                }
+            : selectedFood.kind === "barcodeProduct"
+              ? { barcodeProductId: selectedFood.id, grams: gramsForLog, date }
+              : logMeasureMode === "units" && selectedFood.gramsPerUnit
+                ? { ingredientId: selectedFood.id, units: unitsForLog, date }
+                : { ingredientId: selectedFood.id, grams: gramsForLog, date };
 
       await logsApi.addEntry(payload);
       setGramsForLog(100);
@@ -390,6 +554,11 @@ export default function FoodPage() {
     try {
       const ingredient = await foodsApi.createIngredient({
         name,
+        servingName: newIngredientData.servingName || undefined,
+        servingWeightGrams:
+          newIngredientData.servingWeightGrams > 0
+            ? Number(newIngredientData.servingWeightGrams)
+            : undefined,
         caloriesPer100g: Number(newIngredientData.caloriesPer100g),
         proteinPer100g: Number(newIngredientData.proteinPer100g),
         unitName: newIngredientData.unitName || undefined,
@@ -437,6 +606,8 @@ export default function FoodPage() {
 
       setNewIngredientData({
         name: "",
+        servingName: "",
+        servingWeightGrams: 0,
         caloriesPer100g: 0,
         proteinPer100g: 0,
         unitName: "",
@@ -563,6 +734,8 @@ export default function FoodPage() {
     setIngredientEditor({
       id: food.id,
       name: food.name,
+      servingName: String(food.servingName || ""),
+      servingWeightGrams: Number(food.servingWeightGrams || 0),
       caloriesPer100g: Number(food.caloriesPer100g || 0),
       proteinPer100g: Number(food.proteinPer100g || 0),
       unitName: String(food.unitName || ""),
@@ -586,6 +759,11 @@ export default function FoodPage() {
     try {
       const updated = await foodsApi.updateIngredient(ingredientEditor.id, {
         name,
+        servingName: ingredientEditor.servingName || undefined,
+        servingWeightGrams:
+          ingredientEditor.servingWeightGrams > 0
+            ? Number(ingredientEditor.servingWeightGrams)
+            : undefined,
         caloriesPer100g: Number(ingredientEditor.caloriesPer100g),
         proteinPer100g: Number(ingredientEditor.proteinPer100g),
         unitName: ingredientEditor.unitName || undefined,
@@ -607,6 +785,8 @@ export default function FoodPage() {
         setSelectedFood({
           ...selectedFood,
           name: updated.name,
+          servingName: updated.servingName,
+          servingWeightGrams: updated.servingWeightGrams,
           caloriesPer100g: updated.caloriesPer100g,
           proteinPer100g: updated.proteinPer100g,
           unitName: updated.unitName,
@@ -655,27 +835,41 @@ export default function FoodPage() {
       !barcodeCreatorData.barcode ||
       !barcodeCreatorData.name ||
       barcodeCreatorData.caloriesPer100g < 0 ||
-      barcodeCreatorData.proteinPer100g < 0
+      barcodeCreatorData.proteinPer100g < 0 ||
+      barcodeCreatorData.caloriesPerServing < 0 ||
+      barcodeCreatorData.proteinPerServing < 0
     ) {
-      setMessage("Barcode, name, calories, and protein required");
+      setMessage(
+        "Barcode, name, and non-negative nutrition values are required",
+      );
       return;
     }
 
     setMessage("");
     setLoading(true);
     try {
-      await foodsApi.createBarcodeProduct(barcodeCreatorData);
+      const createdProduct =
+        await foodsApi.createBarcodeProduct(barcodeCreatorData);
       setBarcodeCreatorData({
         barcode: "",
         name: "",
         brand: "",
+        servingName: "",
+        servingWeightGrams: 0,
+        servingSize: "",
         caloriesPer100g: 0,
         proteinPer100g: 0,
+        caloriesPerServing: 0,
+        proteinPerServing: 0,
       });
       setShowBarcodeCreator(false);
+      setSearchResults([createdProduct]);
+      setSelectedFood(createdProduct);
+      setLogMeasureMode(
+        getServingWeight(createdProduct) ? "servings" : "grams",
+      );
+      setGramsForLog(100);
       setMessage("✓ Barcode product created");
-      // Refresh search
-      await handleSearch();
     } catch (err: any) {
       setMessage(err.message || "Unable to create barcode product");
     }
@@ -728,6 +922,12 @@ export default function FoodPage() {
 
   return (
     <div className="page-shell">
+      <BarcodeScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onDetected={handleScannedBarcode}
+      />
+
       <div className="page-header">
         <div>
           <h1>Food logging</h1>
@@ -760,7 +960,7 @@ export default function FoodPage() {
       <section className="card">
         <h2>Add Food</h2>
         <form onSubmit={handleSearch}>
-          <div className="grid-col-2">
+          <div className="grid-col-3">
             <input
               type="text"
               value={searchInput}
@@ -775,8 +975,42 @@ export default function FoodPage() {
             >
               {loading ? "Searching..." : "Search"}
             </button>
+            <button
+              className="button"
+              type="button"
+              onClick={() => {
+                setMessage("");
+                setIsScannerOpen(true);
+              }}
+            >
+              Scan barcode
+            </button>
           </div>
         </form>
+
+        <div className="mt-4 rounded-3xl border border-violet-100 bg-violet-50 px-4 py-4">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-700">
+                Camera lookup
+              </p>
+              <p className="mt-1 text-sm text-slate-600">
+                Use your camera to scan a barcode, fetch nutrition from the
+                backend cache pipeline, and drop straight into the log flow.
+              </p>
+            </div>
+            <button
+              className="inline-flex items-center justify-center rounded-2xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+              type="button"
+              onClick={() => {
+                setMessage("");
+                setIsScannerOpen(true);
+              }}
+            >
+              Open scanner
+            </button>
+          </div>
+        </div>
 
         {/* Tab filters */}
         <div style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
@@ -840,6 +1074,16 @@ export default function FoodPage() {
                           {food.brand}
                         </div>
                       ) : null}
+                      {getServingWeight(food) ? (
+                        <div style={{ fontSize: "0.8em", color: "#666" }}>
+                          Serving: {getServingLabel(food)} ({" "}
+                          {Number(getServingWeight(food)).toFixed(2)}g)
+                        </div>
+                      ) : food.servingSize ? (
+                        <div style={{ fontSize: "0.8em", color: "#666" }}>
+                          Serving: {food.servingSize}
+                        </div>
+                      ) : null}
                     </td>
                     <td>
                       {food.kind === "meal"
@@ -865,9 +1109,12 @@ export default function FoodPage() {
                         onClick={() => {
                           setSelectedFood(food);
                           setLogMeasureMode(
-                            food.kind === "ingredient" && !!food.gramsPerUnit
-                              ? "units"
-                              : "grams",
+                            getServingWeight(food)
+                              ? "servings"
+                              : food.kind === "ingredient" &&
+                                  !!food.gramsPerUnit
+                                ? "units"
+                                : "grams",
                           );
                         }}
                       >
@@ -903,6 +1150,24 @@ export default function FoodPage() {
               <>
                 <p>Calories: {selectedFood.caloriesPer100g} / 100g</p>
                 <p>Protein: {selectedFood.proteinPer100g}g / 100g</p>
+                {getServingWeight(selectedFood) ? (
+                  <p>
+                    Serving: 1 {getServingLabel(selectedFood)} (
+                    {Number(getServingWeight(selectedFood)).toFixed(2)}g)
+                  </p>
+                ) : selectedFood.servingSize ? (
+                  <p>
+                    Serving: {selectedFood.servingSize}
+                    {selectedFood.caloriesPerServing !== null &&
+                    selectedFood.caloriesPerServing !== undefined
+                      ? `, ${Number(selectedFood.caloriesPerServing).toFixed(2)} kcal`
+                      : ""}
+                    {selectedFood.proteinPerServing !== null &&
+                    selectedFood.proteinPerServing !== undefined
+                      ? `, ${Number(selectedFood.proteinPerServing).toFixed(2)}g protein`
+                      : ""}
+                  </p>
+                ) : null}
                 {selectedFood.kind === "ingredient" &&
                 selectedFood.unitName &&
                 selectedFood.gramsPerUnit ? (
@@ -941,7 +1206,39 @@ export default function FoodPage() {
             </div>
           ) : (
             <div className="grid-col-3">
+              {getServingWeight(selectedFood) ? (
+                <div style={{ display: "flex", alignItems: "end" }}>
+                  <div
+                    role="group"
+                    aria-label="Logging unit"
+                    style={{
+                      display: "inline-flex",
+                      border: "1px solid #d1d5db",
+                      borderRadius: "12px",
+                      overflow: "hidden",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className={`button ${logMeasureMode === "grams" ? "" : "button-secondary"}`}
+                      style={{ borderRadius: 0 }}
+                      onClick={() => setLogMeasureMode("grams")}
+                    >
+                      Track by Grams
+                    </button>
+                    <button
+                      type="button"
+                      className={`button ${logMeasureMode === "servings" ? "" : "button-secondary"}`}
+                      style={{ borderRadius: 0 }}
+                      onClick={() => setLogMeasureMode("servings")}
+                    >
+                      Track by Servings
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               {selectedFood.kind === "ingredient" &&
+              !getServingWeight(selectedFood) &&
               selectedFood.unitName &&
               selectedFood.gramsPerUnit ? (
                 <label>
@@ -959,8 +1256,25 @@ export default function FoodPage() {
                   </select>
                 </label>
               ) : null}
+              {getServingWeight(selectedFood) &&
+              logMeasureMode === "servings" ? (
+                <label>
+                  Servings ({getServingLabel(selectedFood)} ·{" "}
+                  {Number(getServingWeight(selectedFood)).toFixed(2)}g)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={unitsForLog}
+                    onChange={(e) =>
+                      setUnitsForLog(Math.max(0, Number(e.target.value)))
+                    }
+                  />
+                </label>
+              ) : null}
               {selectedFood.kind === "ingredient" &&
               logMeasureMode === "units" &&
+              !getServingWeight(selectedFood) &&
               selectedFood.unitName ? (
                 <label>
                   Units ({selectedFood.unitName})
@@ -974,7 +1288,8 @@ export default function FoodPage() {
                     }
                   />
                 </label>
-              ) : (
+              ) : getServingWeight(selectedFood) &&
+                logMeasureMode === "servings" ? null : (
                 <label>
                   Grams
                   <input
@@ -1129,6 +1444,48 @@ export default function FoodPage() {
                       onChange={(e) =>
                         setIngredientEditor((prev) =>
                           prev ? { ...prev, name: e.target.value } : prev,
+                        )
+                      }
+                    />
+                  </label>
+                  <label>
+                    Serving name
+                    <input
+                      type="text"
+                      value={ingredientEditor.servingName}
+                      onChange={(e) =>
+                        setIngredientEditor((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                servingName: e.target.value,
+                              }
+                            : prev,
+                        )
+                      }
+                      placeholder="e.g., Medium Apple"
+                    />
+                  </label>
+                </div>
+                <div className="grid-col-2" style={{ marginBottom: "8px" }}>
+                  <label>
+                    Serving weight (grams)
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={ingredientEditor.servingWeightGrams}
+                      onChange={(e) =>
+                        setIngredientEditor((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                servingWeightGrams: Math.max(
+                                  0,
+                                  Number(e.target.value),
+                                ),
+                              }
+                            : prev,
                         )
                       }
                     />
@@ -1301,14 +1658,18 @@ export default function FoodPage() {
       {/* Barcode fallback creator */}
       {showBarcodeCreator && (
         <section
+          ref={barcodeCreatorSectionRef}
           className="card"
           style={{
             backgroundColor: "#fff9e6",
             borderLeft: "4px solid #ff9800",
           }}
         >
-          <h3>📦 Create New Barcode Product</h3>
-          <p>This barcode wasn't found. Add it to your database:</p>
+          <h3>📦 Quick Product Creator</h3>
+          <p>
+            This barcode wasn&apos;t found in the cache or Open Food Facts. Add
+            it once and it will be ready for future scans.
+          </p>
 
           <div className="grid-col-2">
             <label>
@@ -1342,6 +1703,7 @@ export default function FoodPage() {
             <label>
               Product name
               <input
+                ref={barcodeCreatorNameInputRef}
                 type="text"
                 value={barcodeCreatorData.name}
                 onChange={(e) =>
@@ -1351,6 +1713,35 @@ export default function FoodPage() {
                   })
                 }
                 required
+              />
+            </label>
+            <label>
+              Serving name
+              <input
+                type="text"
+                value={barcodeCreatorData.servingName}
+                onChange={(e) =>
+                  setBarcodeCreatorData({
+                    ...barcodeCreatorData,
+                    servingName: e.target.value,
+                  })
+                }
+                placeholder="e.g. Bottle"
+              />
+            </label>
+            <label>
+              Serving weight (grams)
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={barcodeCreatorData.servingWeightGrams}
+                onChange={(e) =>
+                  setBarcodeCreatorData({
+                    ...barcodeCreatorData,
+                    servingWeightGrams: Math.max(0, Number(e.target.value)),
+                  })
+                }
               />
             </label>
             <label>
@@ -1381,6 +1772,32 @@ export default function FoodPage() {
                 required
               />
             </label>
+            <label>
+              Calories / serving
+              <input
+                type="number"
+                value={barcodeCreatorData.caloriesPerServing}
+                onChange={(e) =>
+                  setBarcodeCreatorData({
+                    ...barcodeCreatorData,
+                    caloriesPerServing: Number(e.target.value),
+                  })
+                }
+              />
+            </label>
+            <label>
+              Protein / serving
+              <input
+                type="number"
+                value={barcodeCreatorData.proteinPerServing}
+                onChange={(e) =>
+                  setBarcodeCreatorData({
+                    ...barcodeCreatorData,
+                    proteinPerServing: Number(e.target.value),
+                  })
+                }
+              />
+            </label>
           </div>
 
           <div className="grid-col-2">
@@ -1402,6 +1819,11 @@ export default function FoodPage() {
                   barcode: "",
                   name: "",
                   brand: "",
+                  servingName: "",
+                  servingWeightGrams: 0,
+                  servingSize: "",
+                  caloriesPerServing: 0,
+                  proteinPerServing: 0,
                 });
               }}
             >
@@ -1550,6 +1972,40 @@ export default function FoodPage() {
                         }))
                       }
                       placeholder="e.g., Cooked Lentils"
+                    />
+                  </label>
+                  <label>
+                    Serving name (optional)
+                    <input
+                      type="text"
+                      value={newIngredientData.servingName}
+                      onChange={(e) =>
+                        setNewIngredientData((prev) => ({
+                          ...prev,
+                          servingName: e.target.value,
+                        }))
+                      }
+                      placeholder="e.g., Tablespoon"
+                    />
+                  </label>
+                </div>
+                <div className="grid-col-2" style={{ marginBottom: "8px" }}>
+                  <label>
+                    Serving weight (grams)
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={newIngredientData.servingWeightGrams}
+                      onChange={(e) =>
+                        setNewIngredientData((prev) => ({
+                          ...prev,
+                          servingWeightGrams: Math.max(
+                            0,
+                            Number(e.target.value),
+                          ),
+                        }))
+                      }
                     />
                   </label>
                   <label>

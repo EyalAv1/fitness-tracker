@@ -35,8 +35,13 @@ model BarcodeProduct {
   barcode         String   @unique
   brand           String?
   name            String
+  servingSize     String?
+  servingName     String?
+  servingWeightGrams Float?
   caloriesPer100g Float
   proteinPer100g  Float
+  caloriesPerServing Float?
+  proteinPerServing  Float?
   createdAt       DateTime @default(now())
 
   logEntries      LogEntry[]
@@ -47,6 +52,8 @@ model Ingredient {
   name            String   @unique
   caloriesPer100g Float
   proteinPer100g  Float
+  servingName     String?
+  servingWeightGrams Float?
   unitName        String?
   gramsPerUnit    Float?
   caloriesPerUnit Float?
