@@ -19,9 +19,14 @@ Create a `.env` file in the project root:
 DATABASE_URL="your_database_connection_string"
 JWT_SECRET="fitness-secret"
 JWT_EXPIRY="1d"
+# Optional: enables "Describe or snap your meal" AI logging
+ANTHROPIC_API_KEY="sk-ant-..."
+ANTHROPIC_MODEL="claude-haiku-5-5"
 ```
 
 > `JWT_SECRET` and `JWT_EXPIRY` are optional (defaults exist), but recommended to set explicitly.
+> Without `ANTHROPIC_API_KEY` the AI logging tab shows as unavailable; everything else works.
+> To load the full Israeli Tzameret food database, download the CSV from data.gov.il and run `npm run import:tzameret path/to/file.csv`.
 
 ---
 

@@ -14,6 +14,8 @@ import { AuthController } from "./auth/auth.controller";
 import { AuthGuard } from "./auth/auth.guard";
 import { WeightsService } from "./weights/weights.service";
 import { WeightsController } from "./weights/weights.controller";
+import { AiService } from "./ai/ai.service";
+import { AiController } from "./ai/ai.controller";
 
 @Module({
   controllers: [
@@ -24,6 +26,7 @@ import { WeightsController } from "./weights/weights.controller";
     MealsController,
     AuthController,
     WeightsController,
+    AiController,
   ],
   providers: [
     PrismaService,
@@ -34,6 +37,7 @@ import { WeightsController } from "./weights/weights.controller";
     AuthService,
     AuthGuard,
     WeightsService,
+    AiService,
   ],
 })
 export class AppModule {}
