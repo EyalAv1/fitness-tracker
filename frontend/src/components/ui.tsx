@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useState } from "react";
 import { IconAlert, IconCheck, IconClose } from "./Icons";
+import { useI18n } from "../i18n";
 
 /* ------------------------------------------------------------------ */
 /* Progress rings — calories (outer) and protein (inner)              */
@@ -83,6 +84,7 @@ export function Sheet({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const { t } = useI18n();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -118,7 +120,7 @@ export function Sheet({
             type="button"
             className="icon-button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("common.close")}
           >
             <IconClose />
           </button>
@@ -133,18 +135,24 @@ export function Sheet({
 /* Toast — transient status message                                   */
 /* ------------------------------------------------------------------ */
 
+export type ToastAction = { label: string; onClick: () => void };
+
 export function Toast({
   message,
   onDone,
+  action,
+  duration = 3200,
 }: {
   message: string;
   onDone: () => void;
+  action?: ToastAction | null;
+  duration?: number;
 }) {
   useEffect(() => {
     if (!message) return;
-    const id = window.setTimeout(onDone, 3200);
+    const id = window.setTimeout(onDone, action ? Math.max(duration, 5000) : duration);
     return () => window.clearTimeout(id);
-  }, [message, onDone]);
+  }, [message, onDone, action, duration]);
 
   if (!message) return null;
 
@@ -159,6 +167,18 @@ export function Toast({
     >
       {isSuccess ? <IconCheck /> : <IconAlert />}
       <span>{text}</span>
+      {action ? (
+        <button
+          type="button"
+          className="toast-action"
+          onClick={() => {
+            action.onClick();
+            onDone();
+          }}
+        >
+          {action.label}
+        </button>
+      ) : null}
     </div>
   );
 }

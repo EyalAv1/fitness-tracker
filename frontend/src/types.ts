@@ -10,23 +10,74 @@ export type User = {
   autoCalculate: boolean;
   customCalorieGoal?: number;
   customProteinGoal?: number;
+  workoutDays?: number[];
+  adaptiveGoals?: boolean;
+  adaptiveTdee?: number | null;
+};
+
+export type LogEntry = {
+  id: string;
+  grams: number;
+  createdAt?: string;
+  mealSlot?: string | null;
+  type?: "meal" | "ingredient" | "barcodeProduct";
+  calories?: number;
+  protein?: number;
+  product: {
+    id: string;
+    name: string;
+    nameHe?: string | null;
+    caloriesPer100g: number;
+    proteinPer100g: number;
+    unitName?: string | null;
+    gramsPerUnit?: number | null;
+  };
+};
+
+export type RecentFood = {
+  key: string;
+  kind: "ingredient" | "barcodeProduct" | "meal";
+  id: string;
+  name: string;
+  nameHe?: string | null;
+  lastGrams: number;
+  lastUsed: string;
+  count: number;
+  caloriesPer100g: number;
+  proteinPer100g: number;
+  unitName?: string | null;
+  gramsPerUnit?: number | null;
+  servingName?: string | null;
+  servingWeightGrams?: number | null;
+};
+
+export type RecentFoodsResponse = { recent: RecentFood[]; frequent: RecentFood[] };
+
+export type WeightEntry = { id: string; date: string; weightKg: number };
+
+export type WeightInsights = {
+  ready: boolean;
+  adaptiveGoals: boolean;
+  adaptiveTdee: number | null;
+  formulaTdee: number;
+  averageIntake: number;
+  weightChangeKgPerWeek: number;
+  loggedDays: number;
+  weighIns: number;
+  weighInSpanDays: number;
+  requirements: { loggedDays: number; weighInSpanDays: number; windowDays: number };
 };
 
 export type DashboardResponse = {
   date: string;
   isWorkoutDay: boolean;
-  goals: { calorieGoal: number; proteinGoal: number };
+  goals: {
+    calorieGoal: number;
+    proteinGoal: number;
+    source?: "custom" | "formula" | "adaptive";
+  };
   totals: { caloriesEaten: number; proteinEaten: number };
-  entries: Array<{
-    id: string;
-    grams: number;
-    product: {
-      id: string;
-      name: string;
-      caloriesPer100g: number;
-      proteinPer100g: number;
-    };
-  }>;
+  entries: LogEntry[];
 };
 
 export type ProgressResponse = {
@@ -37,6 +88,12 @@ export type ProgressResponse = {
     isWorkoutDay: boolean;
     caloriesEaten: number;
     proteinEaten: number;
+    calorieGoal: number;
+    proteinGoal: number;
+    logged: boolean;
+    proteinHit: boolean;
+    caloriesOnTarget: boolean;
+    ringsClosed: boolean;
   }>;
   totals: {
     calories: number;

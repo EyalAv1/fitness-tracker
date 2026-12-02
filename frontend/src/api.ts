@@ -165,6 +165,28 @@ export const logsApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  getRecentFoods: (limit = 12) => request(`/logs/recent-foods?limit=${limit}`),
+  copyEntries: (payload: {
+    fromDate: string;
+    toDate: string;
+    entryIds?: string[];
+    mealSlot?: string;
+  }) =>
+    request("/logs/copy", { method: "POST", body: JSON.stringify(payload) }),
+};
+
+export const weightsApi = {
+  list: (days = 120) => request(`/weights?days=${days}`),
+  insights: () => request("/weights/insights"),
+  save: (payload: { date: string; weightKg: number }) =>
+    request("/weights", { method: "POST", body: JSON.stringify(payload) }),
+  remove: (id: string) => request(`/weights/${id}`, { method: "DELETE" }),
+};
+
+export const aiApi = {
+  status: () => request("/ai/status"),
+  parseMeal: (payload: { text?: string; image?: string }) =>
+    request("/ai/parse-meal", { method: "POST", body: JSON.stringify(payload) }),
 };
 
 export const storage = {
