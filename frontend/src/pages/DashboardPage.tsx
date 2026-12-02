@@ -1,8 +1,68 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { logsApi } from "../api";
+import { todayLocal } from "../date";
+import { useAuth } from "../AuthContext";
 import { DashboardResponse } from "../types";
+import {
+  IconBarcode,
+  IconBolt,
+  IconBowl,
+  IconDumbbell,
+  IconFlame,
+  IconLeaf,
+  IconMoon,
+  IconPlus,
+  IconTrophy,
+} from "../components/Icons";
+import { PageLoading, ProgressRings } from "../components/ui";
+
+function greeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+function motivationFor(calPct: number, proPct: number, proteinLeft: number) {
+  if (calPct >= 100 && proPct >= 100) {
+    return { icon: IconTrophy, text: "Both goals hit. That's a full day." };
+  }
+  if (proPct >= 100) {
+    return { icon: IconTrophy, text: "Protein goal reached. Nice work." };
+  }
+  if (calPct === 0 && proPct === 0) {
+    return { icon: IconBolt, text: "Fresh start. Log your first meal." };
+  }
+  if (proPct >= 75) {
+    return {
+      icon: IconFlame,
+      text: `Almost there: ${proteinLeft} g of protein to go.`,
+    };
+  }
+  if (proPct >= 40) {
+    return { icon: IconFlame, text: "Good pace. Keep the protein coming." };
+  }
+  return { icon: IconBolt, text: "Every meal counts. Keep logging." };
+}
+
+const kindIcon = (type?: string) =>
+  type === "meal" ? (
+    <span className="list-icon meal">
+      <IconBowl />
+    </span>
+  ) : type === "barcodeProduct" ? (
+    <span className="list-icon barcode">
+      <IconBarcode />
+    </span>
+  ) : (
+    <span className="list-icon ingredient">
+      <IconLeaf />
+    </span>
+  );
 
 export default function DashboardPage() {
+  const { user } = useAuth();
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -11,11 +71,11 @@ export default function DashboardPage() {
     async function load() {
       try {
         setLoading(true);
-        const date = new Date().toISOString().slice(0, 10);
+        const date = todayLocal();
         const data = await logsApi.getDashboard(date);
         setDashboard(data as DashboardResponse);
       } catch (err: any) {
-        setError(err.message || "Unable to load dashboard");
+        setError(err.message || "Couldn't load today's data. Try refreshing.");
       } finally {
         setLoading(false);
       }
@@ -23,83 +83,158 @@ export default function DashboardPage() {
     load();
   }, []);
 
-  if (loading) return <div className="page-shell">Loading dashboard...</div>;
-  if (error) return <div className="page-shell error-box">{error}</div>;
+  if (loading) return <PageLoading label="Loading dashboard" />;
+  if (error)
+    return (
+      <div className="page-shell">
+        <div className="form-error">{error}</div>
+      </div>
+    );
   if (!dashboard) return null;
 
   const { goals, totals, entries, isWorkoutDay, date } = dashboard;
-  const calorieProgress = Math.min(
-    100,
-    Math.round((totals.caloriesEaten / goals.calorieGoal) * 100),
+  const caloriesEaten = Math.round(totals.caloriesEaten);
+  const proteinEaten = Math.round(totals.proteinEaten);
+  const calPct = goals.calorieGoal
+    ? Math.round((caloriesEaten / goals.calorieGoal) * 100)
+    : 0;
+  const proPct = goals.proteinGoal
+    ? Math.round((proteinEaten / goals.proteinGoal) * 100)
+    : 0;
+  const caloriesLeft = Math.max(0, goals.calorieGoal - caloriesEaten);
+  const proteinLeft = Math.max(0, goals.proteinGoal - proteinEaten);
+  const motivation = motivationFor(calPct, proPct, proteinLeft);
+  const MotivationIcon = motivation.icon;
+  const prettyDate = new Date(`${date}T00:00:00`).toLocaleDateString(
+    undefined,
+    { weekday: "long", month: "long", day: "numeric" },
   );
-  const proteinProgress = Math.min(
-    100,
-    Math.round((totals.proteinEaten / goals.proteinGoal) * 100),
-  );
+  const firstName = (user?.name || "").split(" ")[0];
 
   return (
     <div className="page-shell">
       <div className="page-header">
         <div>
-          <h1>Daily dashboard</h1>
-          <p>
-            {date} • {isWorkoutDay ? "Workout day" : "Rest day"}
-          </p>
+          <h1>
+            {greeting()}
+            {firstName ? `, ${firstName}` : ""}
+          </h1>
+          <p>{prettyDate}</p>
+        </div>
+        <div className="row">
+          <span className={`pill ${isWorkoutDay ? "pill-cal" : ""}`}>
+            {isWorkoutDay ? <IconDumbbell /> : <IconMoon />}
+            {isWorkoutDay ? "Workout day" : "Rest day"}
+          </span>
         </div>
       </div>
 
-      <div className="dashboard-grid">
-        <div className="stat-card">
-          <strong>Calorie goal</strong>
-          <p>{goals.calorieGoal} kcal</p>
-          <div className="progress-bar">
-            <div style={{ width: `${calorieProgress}%` }} />
+      <section className="card hero-card" aria-label="Today's progress">
+        <ProgressRings
+          rings={[
+            {
+              value: caloriesEaten,
+              goal: goals.calorieGoal,
+              color: "var(--cal)",
+            },
+            {
+              value: proteinEaten,
+              goal: goals.proteinGoal,
+              color: "var(--pro)",
+            },
+          ]}
+        >
+          <strong>{caloriesLeft}</strong>
+          <span>kcal left</span>
+        </ProgressRings>
+
+        <div className="goal-stats">
+          <div className="goal-stat">
+            <div className="goal-stat-head">
+              <span className="goal-stat-label text-cal">Calories</span>
+              <span className="goal-stat-value">
+                {caloriesEaten}
+                <small> / {goals.calorieGoal} kcal</small>
+              </span>
+            </div>
+            <div className="progress-bar cal">
+              <div style={{ width: `${Math.min(100, calPct)}%` }} />
+            </div>
+            <span className="goal-stat-foot">
+              {calPct > 100
+                ? `${caloriesEaten - goals.calorieGoal} kcal over goal`
+                : `${calPct}% of daily goal`}
+            </span>
           </div>
-          <small>{totals.caloriesEaten} eaten</small>
-        </div>
-        <div className="stat-card">
-          <strong>Protein goal</strong>
-          <p>{goals.proteinGoal} g</p>
-          <div className="progress-bar">
-            <div style={{ width: `${proteinProgress}%` }} />
+
+          <div className="goal-stat">
+            <div className="goal-stat-head">
+              <span className="goal-stat-label text-pro">Protein</span>
+              <span className="goal-stat-value">
+                {proteinEaten}
+                <small> / {goals.proteinGoal} g</small>
+              </span>
+            </div>
+            <div className="progress-bar">
+              <div style={{ width: `${Math.min(100, proPct)}%` }} />
+            </div>
+            <span className="goal-stat-foot">
+              {proteinLeft > 0 ? `${proteinLeft} g to go` : "Goal reached"}
+            </span>
           </div>
-          <small>{totals.proteinEaten} eaten</small>
+
+          <div className="motivation">
+            <MotivationIcon />
+            {motivation.text}
+          </div>
         </div>
-      </div>
+      </section>
 
       <section className="card">
-        <h2>Today&apos;s food entries</h2>
+        <div className="card-header">
+          <h2>Today's food</h2>
+          <Link to="/food" className="button button-sm">
+            <IconPlus />
+            Log food
+          </Link>
+        </div>
         {entries.length === 0 ? (
-          <p>No entries yet. Add products on the Log Food page.</p>
+          <div className="empty-state">
+            <IconBowl />
+            <p>Nothing logged yet today. Search a food or scan a barcode to start.</p>
+          </div>
         ) : (
-          <table className="table-list">
-            <thead>
-              <tr>
-                <th>Product</th>
-                <th>Grams</th>
-                <th>Calories</th>
-                <th>Protein</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((entry) => {
-                const calories = Math.round(
+          <ul className="list">
+            {entries.map((entry: any) => {
+              const calories = Math.round(
+                entry.calories ??
                   entry.product.caloriesPer100g * (entry.grams / 100),
-                );
-                const protein = Math.round(
+              );
+              const protein = Math.round(
+                entry.protein ??
                   entry.product.proteinPer100g * (entry.grams / 100),
-                );
-                return (
-                  <tr key={entry.id}>
-                    <td>{entry.product.name}</td>
-                    <td>{entry.grams} g</td>
-                    <td>{calories}</td>
-                    <td>{protein}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+              );
+              return (
+                <li key={entry.id} className="list-row compact-mobile">
+                  {kindIcon(entry.type)}
+                  <div className="list-main">
+                    <div className="list-title">{entry.product.name}</div>
+                    <div className="list-meta">{Math.round(entry.grams)} g</div>
+                  </div>
+                  <div className="list-macros">
+                    <span className="macro cal">
+                      <strong>{calories}</strong>
+                      <small>kcal</small>
+                    </span>
+                    <span className="macro pro">
+                      <strong>{protein}</strong>
+                      <small>g protein</small>
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
     </div>
