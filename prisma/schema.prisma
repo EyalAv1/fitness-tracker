@@ -109,6 +109,9 @@ model LogEntry {
   meal             Meal?           @relation(fields: [mealId], references: [id], onDelete: SetNull)
 
   grams            Float
+  /// BREAKFAST | LUNCH | DINNER | SNACK. Null for older entries (the UI then
+  /// infers the slot from createdAt).
+  mealSlot         String?
   createdAt        DateTime        @default(now())
 }
 

@@ -33,6 +33,13 @@ export class LogsService {
     private productsService: ProductsService,
   ) {}
 
+  private static readonly mealSlots = ["BREAKFAST", "LUNCH", "DINNER", "SNACK"];
+
+  private toMealSlot(value: unknown): string | undefined {
+    const slot = String(value || "").toUpperCase();
+    return LogsService.mealSlots.includes(slot) ? slot : undefined;
+  }
+
   private toNumber(value: unknown) {
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : 0;
@@ -96,6 +103,7 @@ export class LogsService {
         id: entry.id,
         grams,
         createdAt: entry.createdAt,
+        mealSlot: entry.mealSlot ?? null,
         type: "meal",
         product: {
           id: entry.meal.id,
@@ -129,6 +137,7 @@ export class LogsService {
       id: entry.id,
       grams,
       createdAt: entry.createdAt,
+      mealSlot: entry.mealSlot ?? null,
       type: entry.ingredient ? "ingredient" : "barcodeProduct",
       product: food,
       calories: nutrition.calories,
@@ -225,6 +234,7 @@ export class LogsService {
     if (!date) date = new Date().toISOString().slice(0, 10);
 
     const log = await this.loadDailyLog(userId, date);
+    const mealSlot = this.toMealSlot(payload?.mealSlot);
 
     if (payload?.mealId) {
       const meal = await this.prisma.meal.findFirst({
@@ -246,7 +256,7 @@ export class LogsService {
       }
 
       return this.prisma.logEntry.create({
-        data: { dailyLogId: log.id, mealId: meal.id, grams },
+        data: { dailyLogId: log.id, mealId: meal.id, grams, mealSlot },
       });
     }
 
@@ -276,7 +286,7 @@ export class LogsService {
       }
 
       return this.prisma.logEntry.create({
-        data: { dailyLogId: log.id, ingredientId: food.id, grams },
+        data: { dailyLogId: log.id, ingredientId: food.id, grams, mealSlot },
       });
     }
 
@@ -285,7 +295,7 @@ export class LogsService {
       throw new BadRequestException("grams must be greater than zero");
 
     return this.prisma.logEntry.create({
-      data: { dailyLogId: log.id, barcodeProductId: food.id, grams },
+      data: { dailyLogId: log.id, barcodeProductId: food.id, grams, mealSlot },
     });
   }
 
@@ -304,6 +314,9 @@ export class LogsService {
 
     const data: any = {};
     if (grams !== undefined) data.grams = this.toNumber(grams);
+    if (payload?.mealSlot !== undefined) {
+      data.mealSlot = this.toMealSlot(payload.mealSlot) ?? null;
+    }
 
     if (payload?.mealId) {
       const meal = await this.prisma.meal.findFirst({
@@ -453,5 +466,149 @@ export class LogsService {
           : 0,
       },
     };
+  }
+
+  /**
+   * Foods the user logs most often and most recently, with the amount they
+   * last used, so the UI can offer one-tap "log again".
+   */
+  async getRecentFoods(userId: string, limit = 12) {
+    const since = new Date();
+    since.setUTCDate(since.getUTCDate() - 60);
+
+    const entries = await this.prisma.logEntry.findMany({
+      where: {
+        dailyLog: { userId },
+        createdAt: { gte: since },
+      },
+      include: {
+        ingredient: true,
+        barcodeProduct: true,
+        meal: { include: { ingredients: { include: { ingredient: true } } } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+    });
+
+    type Item = {
+      key: string;
+      kind: "ingredient" | "barcodeProduct" | "meal";
+      id: string;
+      name: string;
+      lastGrams: number;
+      lastUsed: Date;
+      count: number;
+      caloriesPer100g: number;
+      proteinPer100g: number;
+      unitName?: string | null;
+      gramsPerUnit?: number | null;
+      servingName?: string | null;
+      servingWeightGrams?: number | null;
+    };
+
+    const byKey = new Map<string, Item>();
+    for (const entry of entries) {
+      let item: Omit<Item, "count" | "lastUsed" | "lastGrams"> | null = null;
+      if (entry.meal) {
+        const nutrition = this.calculateMealNutrition(entry.meal);
+        item = {
+          key: `meal:${entry.meal.id}`,
+          kind: "meal",
+          id: entry.meal.id,
+          name: entry.meal.name,
+          caloriesPer100g: Math.round(nutrition.caloriesPer100g),
+          proteinPer100g: Math.round(nutrition.proteinPer100g * 10) / 10,
+        };
+      } else if (entry.ingredient) {
+        const ing = entry.ingredient;
+        item = {
+          key: `ingredient:${ing.id}`,
+          kind: "ingredient",
+          id: ing.id,
+          name: ing.name,
+          caloriesPer100g: ing.caloriesPer100g,
+          proteinPer100g: ing.proteinPer100g,
+          unitName: ing.unitName,
+          gramsPerUnit: ing.gramsPerUnit,
+          servingName: ing.servingName,
+          servingWeightGrams: ing.servingWeightGrams,
+        };
+      } else if (entry.barcodeProduct) {
+        const bp = entry.barcodeProduct;
+        item = {
+          key: `barcodeProduct:${bp.id}`,
+          kind: "barcodeProduct",
+          id: bp.id,
+          name: bp.name,
+          caloriesPer100g: bp.caloriesPer100g,
+          proteinPer100g: bp.proteinPer100g,
+          servingName: bp.servingName,
+          servingWeightGrams: bp.servingWeightGrams,
+        };
+      }
+      if (!item) continue;
+
+      const existing = byKey.get(item.key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        // Entries are newest-first, so the first one seen is the latest use.
+        byKey.set(item.key, {
+          ...item,
+          count: 1,
+          lastUsed: entry.createdAt,
+          lastGrams: this.toNumber(entry.grams),
+        });
+      }
+    }
+
+    const all = Array.from(byKey.values());
+    const recent = [...all]
+      .sort((a, b) => b.lastUsed.getTime() - a.lastUsed.getTime())
+      .slice(0, limit);
+    const frequent = [...all]
+      .filter((item) => item.count >= 2)
+      .sort((a, b) => b.count - a.count || b.lastUsed.getTime() - a.lastUsed.getTime())
+      .slice(0, limit);
+
+    return { recent, frequent };
+  }
+
+  /** Copy entries from one day to another (all of them, or the given ids). */
+  async copyEntries(userId: string, payload: any) {
+    const fromDate = String(payload?.fromDate || "");
+    const toDate = String(payload?.toDate || "");
+    if (!fromDate || !toDate) {
+      throw new BadRequestException("fromDate and toDate are required");
+    }
+
+    const source = await this.prisma.dailyLog.findUnique({
+      where: { userId_date: { userId, date: fromDate } },
+      include: { entries: true },
+    });
+    if (!source || source.entries.length === 0) {
+      return { copied: 0 };
+    }
+
+    const ids: string[] | null = Array.isArray(payload?.entryIds)
+      ? payload.entryIds.map(String)
+      : null;
+    const toCopy = ids
+      ? source.entries.filter((entry) => ids.includes(entry.id))
+      : source.entries;
+    if (toCopy.length === 0) return { copied: 0 };
+
+    const target = await this.loadDailyLog(userId, toDate);
+    await this.prisma.logEntry.createMany({
+      data: toCopy.map((entry) => ({
+        dailyLogId: target.id,
+        ingredientId: entry.ingredientId,
+        barcodeProductId: entry.barcodeProductId,
+        mealId: entry.mealId,
+        grams: entry.grams,
+        mealSlot: this.toMealSlot(payload?.mealSlot) ?? entry.mealSlot,
+      })),
+    });
+    return { copied: toCopy.length };
   }
 }

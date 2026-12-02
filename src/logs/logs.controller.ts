@@ -36,6 +36,16 @@ export class LogsController {
     );
   }
 
+  @Get("recent-foods")
+  getRecentFoods(@Req() request: any, @Query("limit") limit?: string) {
+    return this.logsService.getRecentFoods(request.user.id, Number(limit) || 12);
+  }
+
+  @Post("copy")
+  copyEntries(@Req() request: any, @Body() body: any) {
+    return this.logsService.copyEntries(request.user.id, body);
+  }
+
   @Post("toggle-workout")
   toggleWorkout(@Req() request: any, @Body() body: any) {
     return this.logsService.toggleWorkoutDay(
