@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../AuthContext";
+import AuthLayout from "../components/AuthLayout";
+import GoalPicker from "../components/GoalPicker";
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -19,6 +21,7 @@ export default function RegisterPage() {
     customProteinGoal: 120,
   });
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (key: string, value: string | number | boolean) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -27,38 +30,46 @@ export default function RegisterPage() {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
+    setSubmitting(true);
     try {
       await register(form);
       navigate("/dashboard");
     } catch (err: any) {
       setError(err.message || "Registration failed");
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-card wide-card">
-        <h1>Create account</h1>
-        <p>
-          Register once and start tracking calories, protein, meals, and
-          workouts.
-        </p>
-        <form onSubmit={handleSubmit}>
+    <AuthLayout
+      wide
+      headline="Build the habit, one day at a time."
+      intro="Set your goal once. We'll turn it into daily calorie and protein targets."
+    >
+      <h2>Create account</h2>
+      <p>Takes about a minute.</p>
+      <form onSubmit={handleSubmit}>
+        <fieldset>
+          <legend>Your account</legend>
+          <label>
+            Name
+            <input
+              value={form.name}
+              onChange={(e) => handleChange("name", e.target.value)}
+              autoComplete="name"
+              required
+            />
+          </label>
           <div className="grid-col-2">
-            <label>
-              Name
-              <input
-                value={form.name}
-                onChange={(e) => handleChange("name", e.target.value)}
-                required
-              />
-            </label>
             <label>
               Email
               <input
                 value={form.email}
                 onChange={(e) => handleChange("email", e.target.value)}
                 type="email"
+                autoComplete="email"
+                inputMode="email"
                 required
               />
             </label>
@@ -68,26 +79,31 @@ export default function RegisterPage() {
                 value={form.password}
                 onChange={(e) => handleChange("password", e.target.value)}
                 type="password"
+                autoComplete="new-password"
                 required
               />
             </label>
-            <label>
-              Goal
-              <select
-                value={form.progressGoal}
-                onChange={(e) => handleChange("progressGoal", e.target.value)}
-              >
-                <option value="GET_IN_SHAPE">Get in shape</option>
-                <option value="GAIN_MUSCLE">Gain muscle</option>
-                <option value="BOTH">Both</option>
-              </select>
-            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Your goal</legend>
+          <GoalPicker
+            value={form.progressGoal}
+            onChange={(goal) => handleChange("progressGoal", goal)}
+          />
+        </fieldset>
+
+        <fieldset>
+          <legend>Your body</legend>
+          <div className="grid-col-2">
             <label>
               Age
               <input
                 value={form.age}
                 onChange={(e) => handleChange("age", Number(e.target.value))}
                 type="number"
+                inputMode="numeric"
                 min={10}
                 required
               />
@@ -111,6 +127,7 @@ export default function RegisterPage() {
                   handleChange("weightKg", Number(e.target.value))
                 }
                 type="number"
+                inputMode="decimal"
                 min={30}
                 required
               />
@@ -123,54 +140,56 @@ export default function RegisterPage() {
                   handleChange("heightCm", Number(e.target.value))
                 }
                 type="number"
+                inputMode="decimal"
                 min={100}
                 required
               />
             </label>
           </div>
-          <div className="checkbox-row">
-            <label>
-              <input
-                type="checkbox"
-                checked={form.autoCalculate}
-                onChange={(e) =>
-                  handleChange("autoCalculate", e.target.checked)
-                }
-              />
-              Automatically calculate goals from body metrics
-            </label>
-          </div>
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={form.autoCalculate}
+              onChange={(e) => handleChange("autoCalculate", e.target.checked)}
+            />
+            Calculate my daily goals from these numbers
+          </label>
           {!form.autoCalculate && (
             <div className="grid-col-2">
               <label>
-                Daily calorie goal
+                Daily calorie goal (kcal)
                 <input
                   value={form.customCalorieGoal}
                   onChange={(e) =>
                     handleChange("customCalorieGoal", Number(e.target.value))
                   }
                   type="number"
+                  inputMode="numeric"
                 />
               </label>
               <label>
-                Daily protein goal
+                Daily protein goal (g)
                 <input
                   value={form.customProteinGoal}
                   onChange={(e) =>
                     handleChange("customProteinGoal", Number(e.target.value))
                   }
                   type="number"
+                  inputMode="numeric"
                 />
               </label>
             </div>
           )}
-          {error ? <div className="form-error">{error}</div> : null}
-          <button className="button">Create account</button>
-        </form>
-        <p className="form-note">
-          Already have an account? <Link to="/login">Sign in</Link>
-        </p>
-      </div>
-    </div>
+        </fieldset>
+
+        {error ? <div className="form-error">{error}</div> : null}
+        <button className="button button-block" disabled={submitting}>
+          {submitting ? "Creating account..." : "Create account"}
+        </button>
+      </form>
+      <p className="form-note">
+        Already have an account? <Link to="/login">Sign in</Link>
+      </p>
+    </AuthLayout>
   );
 }
