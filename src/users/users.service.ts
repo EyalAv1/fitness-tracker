@@ -21,6 +21,11 @@ export class UsersService {
 
   async updateUser(userId: string, data: any) {
     const update = { ...data };
+    // Server-managed fields can't be set from the profile form.
+    delete update.id;
+    delete update.email;
+    delete update.password;
+    delete update.adaptiveTdee;
     if (update.workoutDays !== undefined) {
       const days = Array.isArray(update.workoutDays) ? update.workoutDays : [];
       update.workoutDays = Array.from(
@@ -34,17 +39,10 @@ export class UsersService {
     return this.prisma.user.update({ where: { id: userId }, data: update });
   }
 
-  async getUserDashboardSettings(userId: string, isWorkoutDay: boolean) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new Error("User not found");
-    if (!user.autoCalculate)
-      return {
-        calorieGoal: user.customCalorieGoal,
-        proteinGoal: user.customProteinGoal,
-      };
-
-    // Mifflin-St Jeor. For anyone not MALE/FEMALE, use the midpoint of the
-    // two sex constants (+5 / -161) instead of silently treating them as female.
+  /** Mifflin-St Jeor maintenance estimate (sedentary x1.2, +350 on workout days). */
+  formulaTdee(user: any, isWorkoutDay: boolean) {
+    // For anyone not MALE/FEMALE, use the midpoint of the two sex constants
+    // (+5 / -161) instead of silently treating them as female.
     let bmr = 10 * user.weightKg + 6.25 * user.heightCm - 5 * user.age;
     const gender = String(user.gender || "").toUpperCase();
     if (gender === "MALE") bmr += 5;
@@ -52,8 +50,27 @@ export class UsersService {
     else bmr -= 78;
     let tdee = bmr * 1.2;
     if (isWorkoutDay) tdee += 350;
+    return Math.round(tdee);
+  }
 
-    let calorieGoal = Math.round(tdee);
+  async getUserDashboardSettings(userId: string, isWorkoutDay: boolean) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new Error("User not found");
+    if (!user.autoCalculate)
+      return {
+        calorieGoal: user.customCalorieGoal,
+        proteinGoal: user.customProteinGoal,
+        source: "custom" as const,
+      };
+
+    // Adaptive: the measured burn already averages training and rest days,
+    // so workout days get a smaller bump on top of it.
+    const useAdaptive = user.adaptiveGoals && !!user.adaptiveTdee;
+    const tdee = useAdaptive
+      ? Math.round((user.adaptiveTdee as number) + (isWorkoutDay ? 200 : 0))
+      : this.formulaTdee(user, isWorkoutDay);
+
+    let calorieGoal = tdee;
     let proteinGoal = Math.round(user.weightKg * 2);
 
     if (user.progressGoal === "GAIN_MUSCLE") {
@@ -65,6 +82,10 @@ export class UsersService {
     } else if (user.progressGoal === "BOTH") {
       proteinGoal = Math.round(user.weightKg * 2.2);
     }
-    return { calorieGoal, proteinGoal };
+    return {
+      calorieGoal,
+      proteinGoal,
+      source: useAdaptive ? ("adaptive" as const) : ("formula" as const),
+    };
   }
 }

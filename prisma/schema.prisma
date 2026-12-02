@@ -29,8 +29,24 @@ model User {
   /// Days of the week the user trains (0 = Sunday ... 6 = Saturday).
   /// New daily logs on these days start as workout days.
   workoutDays         Int[]        @default([])
+  /// When true and enough data exists, goals use the measured daily burn
+  /// (adaptiveTdee) instead of the Mifflin-St Jeor estimate.
+  adaptiveGoals       Boolean      @default(false)
+  adaptiveTdee        Float?
   dailyLogs           DailyLog[]
   customMeals         Meal[]
+  weightEntries       WeightEntry[]
+}
+
+model WeightEntry {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      String
+  weightKg  Float
+  createdAt DateTime @default(now())
+
+  @@unique([userId, date])
 }
 
 model BarcodeProduct {
