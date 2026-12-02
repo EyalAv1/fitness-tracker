@@ -11,6 +11,7 @@ type FoodSummary = {
   barcode?: string | null;
   brand?: string | null;
   name: string;
+  nameHe?: string | null;
   servingName?: string | null;
   servingWeightGrams?: number | null;
   servingSize?: string | null;
@@ -121,6 +122,7 @@ export class ProductsService {
       id: ingredient.id,
       kind: "ingredient",
       name: ingredient.name,
+      nameHe: ingredient.nameHe ?? null,
       servingName: ingredient.servingName,
       servingWeightGrams: ingredient.servingWeightGrams,
       caloriesPer100g: ingredient.caloriesPer100g,
@@ -535,7 +537,12 @@ export class ProductsService {
     const [ingredients, barcodeProducts] = await Promise.all([
       this.prisma.ingredient.findMany({
         where: query
-          ? { name: { contains: query, mode: "insensitive" } }
+          ? {
+              OR: [
+                { name: { contains: query, mode: "insensitive" } },
+                { nameHe: { contains: query } },
+              ],
+            }
           : undefined,
         orderBy: { name: "asc" },
         take: 100,
@@ -870,7 +877,12 @@ export class ProductsService {
     if (tab === "everything" || tab === "whole-ingredients") {
       const ingredients = await this.prisma.ingredient.findMany({
         where: query
-          ? { name: { contains: query, mode: "insensitive" } }
+          ? {
+              OR: [
+                { name: { contains: query, mode: "insensitive" } },
+                { nameHe: { contains: query } },
+              ],
+            }
           : undefined,
         orderBy: { name: "asc" },
         take: 100,

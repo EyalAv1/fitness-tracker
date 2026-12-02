@@ -69,6 +69,8 @@ model BarcodeProduct {
 model Ingredient {
   id              String   @id @default(uuid())
   name            String   @unique
+  /// Hebrew display/search name (e.g. from the Tzameret database)
+  nameHe          String?
   caloriesPer100g Float
   proteinPer100g  Float
   servingName     String?

@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "scripts": {
     "start": "ts-node src/main.ts",
-    "db:migrate": "npx prisma migrate dev"
+    "db:migrate": "npx prisma migrate dev",
+    "import:tzameret": "ts-node scripts/import-tzameret.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.0.0",
