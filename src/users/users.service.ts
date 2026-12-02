@@ -32,8 +32,13 @@ export class UsersService {
         proteinGoal: user.customProteinGoal,
       };
 
+    // Mifflin-St Jeor. For anyone not MALE/FEMALE, use the midpoint of the
+    // two sex constants (+5 / -161) instead of silently treating them as female.
     let bmr = 10 * user.weightKg + 6.25 * user.heightCm - 5 * user.age;
-    bmr = user.gender === "MALE" ? bmr + 5 : bmr - 161;
+    const gender = String(user.gender || "").toUpperCase();
+    if (gender === "MALE") bmr += 5;
+    else if (gender === "FEMALE") bmr -= 161;
+    else bmr -= 78;
     let tdee = bmr * 1.2;
     if (isWorkoutDay) tdee += 350;
 
