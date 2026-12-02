@@ -430,6 +430,7 @@ export class LogsService {
       include: this.logInclude,
       orderBy: { date: "asc" },
     });
+    const user = await this.usersService.getUserById(userId);
 
     const days = logs.map((log) => {
       const entries = log.entries.map((entry) => this.formatLogEntry(entry));
@@ -441,11 +442,26 @@ export class LogsService {
         (sum, entry) => sum + entry.protein,
         0,
       );
+      const goals = this.usersService.goalsForUser(user, log.isWorkoutDay);
+      const calorieGoal = this.toNumber(goals.calorieGoal);
+      const proteinGoal = this.toNumber(goals.proteinGoal);
+      const proteinHit = proteinGoal > 0 && proteinEaten >= proteinGoal;
+      // The calorie ring counts as closed within +-10% of the goal.
+      const caloriesOnTarget =
+        calorieGoal > 0 &&
+        caloriesEaten >= calorieGoal * 0.9 &&
+        caloriesEaten <= calorieGoal * 1.1;
       return {
         date: log.date,
         isWorkoutDay: log.isWorkoutDay,
         caloriesEaten: Math.round(caloriesEaten),
         proteinEaten: Math.round(proteinEaten),
+        calorieGoal,
+        proteinGoal,
+        logged: entries.length > 0,
+        proteinHit,
+        caloriesOnTarget,
+        ringsClosed: proteinHit && caloriesOnTarget,
       };
     });
 

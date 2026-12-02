@@ -56,6 +56,11 @@ export class UsersService {
   async getUserDashboardSettings(userId: string, isWorkoutDay: boolean) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new Error("User not found");
+    return this.goalsForUser(user, isWorkoutDay);
+  }
+
+  /** Daily goals for an already-loaded user (no DB access). */
+  goalsForUser(user: any, isWorkoutDay: boolean) {
     if (!user.autoCalculate)
       return {
         calorieGoal: user.customCalorieGoal,
