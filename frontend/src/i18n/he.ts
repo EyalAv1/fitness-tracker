@@ -322,6 +322,12 @@ const he: Record<TranslationKey, string> = {
   "profile.save": "שמירת פרופיל",
   "profile.saved": "✓ הפרופיל נשמר",
   "profile.saveFailed": "לא הצלחנו לשמור את הפרופיל. נסו שוב.",
+
+  // Offline
+  "offline.offline": "אין חיבור לרשת. מה שתרשמו יישמר ויסונכרן כשהחיבור יחזור.",
+  "offline.pending": "אין חיבור לרשת. {n} פריטים יסונכרנו כשהחיבור יחזור.",
+  "offline.syncing": "החיבור חזר. מסנכרן {n} פריטים…",
+  "offline.queued": "✓ נשמר במצב לא מקוון. יסונכרן כשהחיבור יחזור.",
 };
 
 export default he;

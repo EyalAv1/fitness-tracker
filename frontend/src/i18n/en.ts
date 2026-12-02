@@ -322,6 +322,12 @@ const en = {
   "profile.save": "Save profile",
   "profile.saved": "✓ Profile saved",
   "profile.saveFailed": "Couldn't save your profile. Try again.",
+
+  // Offline
+  "offline.offline": "You're offline. Food you log is saved and synced when you're back.",
+  "offline.pending": "You're offline. {n} logged items will sync when you reconnect.",
+  "offline.syncing": "Back online. Syncing {n} items…",
+  "offline.queued": "✓ Saved offline. It'll sync when you're back online.",
 };
 
 export type TranslationKey = keyof typeof en;

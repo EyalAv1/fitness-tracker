@@ -10,6 +10,7 @@ import {
   IconUser,
 } from "./Icons";
 import { LanguageSwitch, TranslationKey, useI18n } from "../i18n";
+import OfflineBanner from "./OfflineBanner";
 
 const navItems: Array<{ to: string; label: TranslationKey; icon: typeof IconHome }> = [
   { to: "/dashboard", label: "nav.today", icon: IconHome },
@@ -92,7 +93,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="main-content">{children}</main>
+      <main className="main-content">
+        <OfflineBanner />
+        {children}
+      </main>
 
       {/* Mobile bottom tab bar */}
       <nav className="tabbar" aria-label={t("nav.main")}>

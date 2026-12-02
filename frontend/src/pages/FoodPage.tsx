@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ApiError, foodsApi, logsApi, mealsApi, productsApi } from "../api";
+import { ApiError, foodsApi, logsApi, mealsApi, productsApi, SYNCED_EVENT } from "../api";
 import BarcodeScannerModal from "../components/BarcodeScannerModal";
 import { currentSlot, MEAL_SLOTS, MealSlot, todayLocal } from "../date";
 import { useI18n } from "../i18n";
@@ -132,6 +132,8 @@ export default function FoodPage() {
 
   useEffect(() => {
     loadDayTotals();
+    window.addEventListener(SYNCED_EVENT, loadDayTotals);
+    return () => window.removeEventListener(SYNCED_EVENT, loadDayTotals);
   }, [loadDayTotals]);
 
   const builder = useMealBuilder(notify, loadMeals);
@@ -215,8 +217,12 @@ export default function FoodPage() {
             : amount.units !== undefined
               ? { ingredientId: food.id, units: amount.units }
               : { ingredientId: food.id, grams: amount.grams };
-      await logsApi.addEntry({ ...ref, date, mealSlot: slot });
+      const result: any = await logsApi.addEntry({ ...ref, date, mealSlot: slot });
       setSelected(null);
+      if (result?.queued) {
+        notify(t("offline.queued"));
+        return;
+      }
       notify(t("food.logged", { name: foodName(food), slot: slotLabel }), {
         label: t("food.viewDay"),
         onClick: () => navigate(date === todayLocal() ? "/dashboard" : `/dashboard?date=${date}`),

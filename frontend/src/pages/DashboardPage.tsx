@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { logsApi } from "../api";
+import { logsApi, SYNCED_EVENT } from "../api";
 import { useAuth } from "../AuthContext";
 import {
   addDays,
@@ -170,6 +170,15 @@ export default function DashboardPage() {
     loadExtras();
   }, [loadExtras]);
 
+  // Offline logs that just synced
+  useEffect(() => {
+    const onSynced = () => {
+      refresh();
+    };
+    window.addEventListener(SYNCED_EVENT, onSynced);
+    return () => window.removeEventListener(SYNCED_EVENT, onSynced);
+  }, [refresh]);
+
   const { hidden, remove, undo } = useUndoableDelete(
     (id) => logsApi.deleteEntry(id),
     () => refresh(),
@@ -285,8 +294,13 @@ export default function DashboardPage() {
   };
 
   const logSuggestion = async (food: RecentFood, grams: number) => {
-    await logsApi.addEntry({ date, grams, mealSlot: currentSlot(), ...foodRef(food) });
-    notify(t("next.logged", { name: foodName(food) }));
+    const result: any = await logsApi.addEntry({
+      date,
+      grams,
+      mealSlot: currentSlot(),
+      ...foodRef(food),
+    });
+    notify(result?.queued ? t("offline.queued") : t("next.logged", { name: foodName(food) }));
     await refresh();
   };
 

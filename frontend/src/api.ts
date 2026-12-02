@@ -148,11 +148,25 @@ export const logsApi = {
     request(
       `/logs/progress?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
     ),
-  addEntry: (payload: any) =>
-    request("/logs/add-entry", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
+  /**
+   * Logs an entry. Offline (or when the network request itself fails) the
+   * entry is queued locally and sent later; the result is { queued: true }.
+   */
+  addEntry: async (payload: any) => {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return offlineQueue.add(payload);
+    }
+    try {
+      return await request("/logs/add-entry", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    } catch (error) {
+      // fetch() rejects with TypeError only for network failures
+      if (error instanceof TypeError) return offlineQueue.add(payload);
+      throw error;
+    }
+  },
   updateEntry: (entryId: string, payload: any) =>
     request(`/logs/entry/${entryId}`, {
       method: "PATCH",
@@ -193,4 +207,77 @@ export const storage = {
   getToken,
   setToken,
   clearToken,
+};
+
+/* ------------------------------------------------------------------ */
+/* Offline queue for food logs                                         */
+/* ------------------------------------------------------------------ */
+
+const queueKey = "ft_offline_queue";
+export const QUEUE_EVENT = "ft-queue-change";
+export const SYNCED_EVENT = "ft-synced";
+
+type QueuedEntry = { id: string; payload: any; queuedAt: number };
+
+function readQueue(): QueuedEntry[] {
+  try {
+    return JSON.parse(localStorage.getItem(queueKey) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function writeQueue(queue: QueuedEntry[]) {
+  try {
+    localStorage.setItem(queueKey, JSON.stringify(queue));
+  } catch {
+    // storage full or unavailable: nothing else we can do offline
+  }
+  window.dispatchEvent(new Event(QUEUE_EVENT));
+}
+
+let flushing = false;
+
+export const offlineQueue = {
+  size: () => readQueue().length,
+
+  add(payload: any) {
+    const queue = readQueue();
+    queue.push({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      payload,
+      queuedAt: Date.now(),
+    });
+    writeQueue(queue);
+    return { queued: true as const };
+  },
+
+  /** Send queued entries in order. Stops at the first network failure. */
+  async flush() {
+    if (flushing || !getToken()) return 0;
+    flushing = true;
+    let sent = 0;
+    try {
+      for (;;) {
+        const [next] = readQueue();
+        if (!next) break;
+        try {
+          await request("/logs/add-entry", {
+            method: "POST",
+            body: JSON.stringify(next.payload),
+          });
+          sent++;
+        } catch (error) {
+          if (error instanceof TypeError) break; // still offline
+          // The server rejected it (e.g. the food was deleted): drop it so
+          // the queue can't get stuck.
+        }
+        writeQueue(readQueue().filter((item) => item.id !== next.id));
+      }
+    } finally {
+      flushing = false;
+    }
+    if (sent > 0) window.dispatchEvent(new Event(SYNCED_EVENT));
+    return sent;
+  },
 };

@@ -2552,3 +2552,25 @@ textarea {
   background: var(--cal-soft);
   color: var(--cal);
 }
+
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 1080px;
+  margin: 0 auto 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 181, 71, 0.4);
+  background: var(--cal-soft);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.offline-banner svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--cal);
+}
