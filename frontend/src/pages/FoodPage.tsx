@@ -1472,7 +1472,11 @@ export default function FoodPage() {
                 ) : null}
 
                 <div className="card-inset stack">
-                  <h4 style={{ margin: 0 }}>Log to {date}</h4>
+                  <h4 style={{ margin: 0 }}>
+                    {date === todayLocal()
+                      ? "Log to today"
+                      : `Log to ${new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
+                  </h4>
                   {hasUnits(selectedFood) ? (
                     <div className="segmented" role="group" aria-label="Measure">
                       <button
