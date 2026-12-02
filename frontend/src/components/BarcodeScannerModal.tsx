@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
+import { IconClose } from "./Icons";
 
 type BarcodeScannerModalProps = {
   isOpen: boolean;
@@ -151,67 +152,61 @@ export default function BarcodeScannerModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 px-4 py-6 backdrop-blur-sm">
-      <div className="w-full max-w-2xl overflow-hidden rounded-[28px] border border-violet-100 bg-white shadow-[0_28px_80px_rgba(15,23,42,0.28)]">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 bg-gradient-to-r from-slate-950 via-slate-900 to-violet-700 px-6 py-5 text-white">
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div
+        className="sheet scanner"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${scannerElementId}-title`}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="sheet-header">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-200">
-              Smart barcode capture
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold">Scan a food barcode</h2>
-            <p className="mt-2 max-w-xl text-sm text-slate-200">
-              Hold the package steady and keep the code centered inside the
-              guide. The scanner will stop automatically after a successful
-              read.
+            <p className="eyebrow">Barcode scanner</p>
+            <h3 id={`${scannerElementId}-title`}>Scan a food barcode</h3>
+            <p className="text-muted scanner-lede">
+              Hold the package steady with the code inside the frame. The
+              camera stops on its own after a successful read.
             </p>
           </div>
           <button
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-xl text-white transition hover:bg-white/20"
+            className="icon-button"
             type="button"
             onClick={onClose}
             aria-label="Close barcode scanner"
           >
-            ×
+            <IconClose />
           </button>
         </div>
 
-        <div className="space-y-5 px-6 py-6">
-          <div className="rounded-[24px] border border-violet-100 bg-violet-50/60 p-4">
-            <div className="mx-auto flex max-w-xl flex-col items-center gap-4 rounded-[20px] bg-slate-950 px-4 py-4 shadow-inner shadow-slate-950/40">
-              <div className="flex w-full items-center justify-between gap-3 rounded-2xl bg-white/8 px-4 py-3 text-sm text-slate-100">
-                <span className="font-medium">Live camera view</span>
-                <span className="rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-200">
-                  {isStarting ? "Starting" : "Ready"}
-                </span>
-              </div>
-              <div className="relative w-full overflow-hidden rounded-[22px] border border-white/10 bg-black p-3">
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div className="h-[110px] w-[78%] max-w-[320px] rounded-2xl border-2 border-violet-300/85 shadow-[0_0_0_9999px_rgba(2,6,23,0.18)]" />
-                </div>
-                <div
-                  id={scannerElementId}
-                  className="barcode-scanner-region min-h-[320px] w-full overflow-hidden rounded-[18px] bg-slate-900"
-                />
-              </div>
-            </div>
+        <div className="scanner-camera">
+          <div className="scanner-camera-bar">
+            <span>Camera</span>
+            <span className={`pill ${isStarting ? "" : "pill-pro"}`}>
+              {isStarting ? "Starting" : "Ready"}
+            </span>
           </div>
+          <div className="scanner-viewport">
+            <div className="scanner-guide" aria-hidden="true" />
+            <div id={scannerElementId} className="barcode-scanner-region" />
+          </div>
+        </div>
 
-          <div className="grid gap-3 rounded-[22px] border border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-700">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex h-2.5 w-2.5 rounded-full bg-violet-500" />
-              <span>{statusMessage}</span>
-            </div>
-            {errorMessage ? (
-              <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-700">
-                {errorMessage}
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-700">
-                We&apos;ll automatically stop the camera, fetch nutrition data,
-                and route you into logging.
-              </div>
-            )}
+        <div className="scanner-status">
+          <div className="scanner-status-line">
+            <span className="scanner-dot" aria-hidden="true" />
+            <span>{statusMessage}</span>
           </div>
+          {errorMessage ? (
+            <div className="form-error" role="alert">
+              {errorMessage}
+            </div>
+          ) : (
+            <p className="text-muted">
+              After a read we fetch the nutrition facts and open the product so
+              you can log it.
+            </p>
+          )}
         </div>
       </div>
     </div>

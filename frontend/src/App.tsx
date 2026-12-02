@@ -7,12 +7,13 @@ import MealsPage from "./pages/MealsPage";
 import ProfilePage from "./pages/ProfilePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import { PageLoading } from "./components/ui";
 
 function RequireAuth({ children }: { children: JSX.Element }) {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <div className="page-shell">Loading...</div>;
+    return <PageLoading label="Loading your account" />;
   }
 
   if (!user) {
