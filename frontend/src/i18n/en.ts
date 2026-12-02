@@ -154,7 +154,7 @@ const en = {
   "food.searchHint": "Search by name in English or Hebrew, or type a barcode number.",
   "food.frequent": "Your usual foods",
   "food.recent": "Recently logged",
-  "food.lastTime": "Last time: {n} g",
+  "food.lastTime": "{n} g · {kcal} kcal · {protein} g protein",
   "food.lastAmount": "Last: {n} g",
   "food.logAgainNamed": "Log {name} again",
   "food.per100kcal": "kcal/100g",

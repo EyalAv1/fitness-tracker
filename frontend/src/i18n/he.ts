@@ -154,7 +154,7 @@ const he: Record<TranslationKey, string> = {
   "food.searchHint": "חפשו לפי שם בעברית או באנגלית, או הקלידו מספר ברקוד.",
   "food.frequent": "המאכלים הקבועים שלך",
   "food.recent": "נרשמו לאחרונה",
-  "food.lastTime": "בפעם הקודמת: {n} ג׳",
+  "food.lastTime": "{n} ג׳ · {kcal} קק\"ל · {protein} ג׳ חלבון",
   "food.lastAmount": "כמו הקודם: {n} ג׳",
   "food.logAgainNamed": "לרשום שוב {name}",
   "food.per100kcal": "קק\"ל/100ג׳",

@@ -187,7 +187,7 @@ export default function ProgressPage() {
         <div className="card-header">
           <h2>{t("progress.consistency")}</h2>
         </div>
-        <div className="consistency" dir="ltr">
+        <div className="consistency">
           <div className="consistency-row consistency-head">
             {gridWeeks[0].map((date) => (
               <span key={date}>{formatDate(date, { weekday: "narrow" })}</span>

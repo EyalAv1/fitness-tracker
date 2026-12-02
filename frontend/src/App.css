@@ -2574,3 +2574,27 @@ textarea {
   flex: none;
   color: var(--cal);
 }
+
+@media (max-width: 600px) {
+  /* Usual/recent foods: the portion summary in the meta line replaces the
+     per-100 g columns so names have room next to the quick-log button. */
+  .has-quick-log .list-macros {
+    display: none;
+  }
+
+  .has-quick-log .list-row.compact-mobile {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .log-context .segmented {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .log-context .segmented button {
+    padding: 6px 4px;
+    font-size: 0.82rem;
+    white-space: normal;
+    line-height: 1.15;
+  }
+}

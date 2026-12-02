@@ -10,7 +10,7 @@ const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
 export default function ProfilePage() {
   const { user, refreshUser } = useAuth();
-  const { t, formatDate } = useI18n();
+  const { t, formatDate, lang } = useI18n();
   const [form, setForm] = useState({
     name: user?.name || "",
     age: user?.age || 0,
@@ -99,7 +99,7 @@ export default function ProfilePage() {
                   aria-label={formatDate(sample, { weekday: "long" })}
                   onClick={() => toggleDay(day)}
                 >
-                  {formatDate(sample, { weekday: "short" })}
+                  {formatDate(sample, { weekday: lang === "he" ? "narrow" : "short" })}
                 </button>
               );
             })}

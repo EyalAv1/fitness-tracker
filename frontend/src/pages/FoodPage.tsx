@@ -267,7 +267,10 @@ export default function FoodPage() {
   }, [recent]);
 
   const foodRow = (food: FoodResult, quickLog?: () => void, meta?: string) => (
-    <li key={`${food.kind}-${food.id}`} className="list-row-with-action">
+    <li
+      key={`${food.kind}-${food.id}`}
+      className={`list-row-with-action${quickLog ? " has-quick-log" : ""}`}
+    >
       <button
         type="button"
         className="list-row list-row-button compact-mobile"
@@ -324,9 +327,11 @@ export default function FoodPage() {
       toFoodResult(food),
       () =>
         logFood(toFoodResult(food), food.kind === "meal" ? {} : { grams: Math.round(food.lastGrams) }),
-      food.kind === "meal"
-        ? t("food.kind.meal")
-        : t("food.lastTime", { n: Math.round(food.lastGrams) }),
+      t("food.lastTime", {
+        n: Math.round(food.lastGrams),
+        kcal: Math.round((food.caloriesPer100g * food.lastGrams) / 100),
+        protein: Math.round((food.proteinPer100g * food.lastGrams) / 100),
+      }),
     );
 
   return (

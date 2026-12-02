@@ -1,4 +1,21 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+/** Track the rendered width so SVG text stays at its real pixel size. */
+function useWidth(fallback = 600) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(fallback);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      const next = Math.round(entry.contentRect.width);
+      if (next > 0) setWidth(next);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, width };
+}
 
 /* Small, dependency-free SVG charts. One measure per chart (no dual axes),
    a readout line instead of floating tooltips so values work on touch too,
@@ -22,7 +39,7 @@ export function GoalBarChart({
   ariaLabel: string;
 }) {
   const [active, setActive] = useState<number | null>(null);
-  const width = 600;
+  const { ref, width } = useWidth();
   const padTop = 8;
   const padBottom = 22;
   const plotHeight = height - padTop - padBottom;
@@ -34,7 +51,7 @@ export function GoalBarChart({
   const current = data[shown];
 
   return (
-    <div className="chart">
+    <div className="chart" ref={ref}>
       <div className="chart-readout" aria-live="polite">
         {current ? (
           <>
@@ -106,7 +123,7 @@ export function GoalBarChart({
                   y2={y(d.goal)}
                 />
               ) : null}
-              {data.length <= 14 || i % 2 === 0 ? (
+              {slot >= 22 || i % Math.ceil(22 / slot) === 0 ? (
                 <text className="chart-tick" x={cx} y={height - 6} textAnchor="middle">
                   {d.label}
                 </text>
@@ -135,7 +152,7 @@ export function LineChart({
   ariaLabel: string;
 }) {
   const [active, setActive] = useState<number | null>(null);
-  const width = 600;
+  const { ref, width } = useWidth();
   const pad = { top: 10, bottom: 22, left: 8, right: 8 };
   if (points.length === 0) return null;
 
@@ -154,7 +171,7 @@ export function LineChart({
   const current = points[shown];
 
   return (
-    <div className="chart">
+    <div className="chart" ref={ref}>
       <div className="chart-readout" aria-live="polite">
         <span>{current.label}</span>
         <strong className="num">
