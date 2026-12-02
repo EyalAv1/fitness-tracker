@@ -1,5 +1,20 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { logsApi, foodsApi, mealsApi } from "../api";
+import {
+  IconBarcode,
+  IconBowl,
+  IconCheck,
+  IconChevron,
+  IconClose,
+  IconDumbbell,
+  IconEdit,
+  IconLeaf,
+  IconMoon,
+  IconPlus,
+  IconSearch,
+  IconTrash,
+} from "../components/Icons";
+import { Sheet, Toast } from "../components/ui";
 
 type FoodResult = {
   id: string;
@@ -101,6 +116,7 @@ export default function FoodPage() {
 
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const clearMessage = useCallback(() => setMessage(""), []);
 
   const loadDashboard = async () => {
     try {
@@ -726,20 +742,137 @@ export default function FoodPage() {
 
   const mealMacros = buildingMeal ? calculateMealMacros() : null;
 
+  const closeSelectedFood = () => {
+    setSelectedFood(null);
+    setGramsForLog(100);
+    setUnitsForLog(1);
+    setLogMeasureMode("grams");
+    setIngredientEditor(null);
+  };
+
+  const addSelectedToMeal = async () => {
+    await addToMeal();
+    setBuildingMeal(true);
+    setMessage("✓ Added to meal");
+  };
+
+  const cancelMealBuilder = () => {
+    setBuildingMeal(false);
+    setEditingMealId(null);
+    setMealName("");
+    setMealIngredients([]);
+    setIngredientSearchInput("");
+  };
+
+  const kindIcon = (kind?: string) =>
+    kind === "meal" ? (
+      <span className="list-icon meal">
+        <IconBowl />
+      </span>
+    ) : kind === "barcodeProduct" ? (
+      <span className="list-icon barcode">
+        <IconBarcode />
+      </span>
+    ) : (
+      <span className="list-icon ingredient">
+        <IconLeaf />
+      </span>
+    );
+
+  const kindLabel = (kind: FoodResult["kind"]) =>
+    kind === "meal" ? "Meal" : kind === "barcodeProduct" ? "Barcode" : "Ingredient";
+
+  const entryMacros = (entry: any) => ({
+    calories: Math.round(
+      entry.calories ?? entry.product.caloriesPer100g * (entry.grams / 100),
+    ),
+    protein: Math.round(
+      entry.protein ?? entry.product.proteinPer100g * (entry.grams / 100),
+    ),
+  });
+
+  const dayTotals = entries.reduce(
+    (acc, entry) => {
+      const m = entryMacros(entry);
+      return { calories: acc.calories + m.calories, protein: acc.protein + m.protein };
+    },
+    { calories: 0, protein: 0 },
+  );
+
+  const hasUnits = (food: FoodResult) =>
+    food.kind === "ingredient" && !!food.unitName && !!food.gramsPerUnit;
+
+  const editingEntry = entries.find((entry) => entry.id === editingEntryId);
+
+  /** Small helper for the ingredient editor's numeric fields */
+  const editorNumber = (
+    key:
+      | "caloriesPer100g"
+      | "proteinPer100g"
+      | "gramsPerUnit"
+      | "caloriesPerUnit"
+      | "proteinPerUnit",
+    label: string,
+  ) => (
+    <label>
+      {label}
+      <input
+        type="number"
+        inputMode="decimal"
+        min="0"
+        step="0.01"
+        value={ingredientEditor ? ingredientEditor[key] : 0}
+        onChange={(e) =>
+          setIngredientEditor((prev) =>
+            prev ? { ...prev, [key]: Math.max(0, Number(e.target.value)) } : prev,
+          )
+        }
+      />
+    </label>
+  );
+
+  const newIngredientNumber = (
+    key:
+      | "grams"
+      | "caloriesPer100g"
+      | "proteinPer100g"
+      | "gramsPerUnit"
+      | "caloriesPerUnit"
+      | "proteinPerUnit",
+    label: string,
+  ) => (
+    <label>
+      {label}
+      <input
+        type="number"
+        inputMode="decimal"
+        min="0"
+        step="0.01"
+        value={newIngredientData[key]}
+        onChange={(e) =>
+          setNewIngredientData((prev) => ({
+            ...prev,
+            [key]: Math.max(0, Number(e.target.value)),
+          }))
+        }
+      />
+    </label>
+  );
+
   return (
     <div className="page-shell">
       <div className="page-header">
         <div>
-          <h1>Food logging</h1>
-          <p>Unified search hub with interactive meal builder studio.</p>
+          <h1>Log food</h1>
+          <p>Search, scan a barcode, or build a meal you eat often.</p>
         </div>
       </div>
 
-      {/* Date and workout toggle */}
+      {/* Day controls */}
       <section className="card">
-        <div className="grid-col-2">
+        <div className="toolbar">
           <label>
-            Select date
+            Date
             <input
               type="date"
               value={date}
@@ -747,598 +880,131 @@ export default function FoodPage() {
             />
           </label>
           <button
-            className="button button-secondary"
-            onClick={toggleWorkout}
+            className="day-toggle"
             type="button"
+            aria-pressed={isWorkoutDay}
+            onClick={toggleWorkout}
           >
-            {isWorkoutDay ? "💪 Workout day" : "☕ Rest day"}
+            <span className="knob">
+              {isWorkoutDay ? <IconDumbbell /> : <IconMoon />}
+            </span>
+            {isWorkoutDay ? "Workout day" : "Rest day"}
           </button>
         </div>
       </section>
 
-      {/* Unified Search Hub */}
+      {/* Search hub */}
       <section className="card">
-        <h2>Add Food</h2>
-        <form onSubmit={handleSearch}>
-          <div className="grid-col-2">
+        <form onSubmit={handleSearch} className="stack">
+          <div className="search-bar">
+            <IconSearch className="search-icon" />
             <input
-              type="text"
+              type="search"
+              enterKeyHint="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search ingredients, barcodes, or meals..."
-              autoFocus
+              placeholder="Food name or barcode number"
+              aria-label="Search foods"
             />
-            <button
-              className="button button-secondary"
-              type="submit"
-              disabled={loading}
-            >
-              {loading ? "Searching..." : "Search"}
+            <button className="button" type="submit" disabled={loading}>
+              <IconSearch />
+              <span className="button-label">
+                {loading ? "Searching..." : "Search"}
+              </span>
             </button>
+          </div>
+          <div className="segmented" role="group" aria-label="Filter results">
+            {(["everything", "my-meals", "whole-ingredients"] as const).map(
+              (tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  aria-pressed={searchTab === tab}
+                  onClick={() => {
+                    setSearchTab(tab);
+                    if (searchInput.trim()) {
+                      handleSearch(undefined, tab);
+                    }
+                  }}
+                >
+                  {tab === "everything"
+                    ? "Everything"
+                    : tab === "my-meals"
+                      ? "My meals"
+                      : "Ingredients"}
+                </button>
+              ),
+            )}
           </div>
         </form>
 
-        {/* Tab filters */}
-        <div style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
-          {(["everything", "my-meals", "whole-ingredients"] as const).map(
-            (tab) => (
-              <button
-                key={tab}
-                className={`button ${searchTab === tab ? "" : "button-secondary"}`}
-                onClick={() => {
-                  setSearchTab(tab);
-                  if (searchInput.trim()) {
-                    handleSearch(undefined, tab);
-                  }
-                }}
-                type="button"
-              >
-                {tab === "everything"
-                  ? "Everything"
-                  : tab === "my-meals"
-                    ? "🍽️ My Meals"
-                    : "🥗 Ingredients"}
-              </button>
-            ),
-          )}
-        </div>
-
-        {message ? (
-          <div className="form-note" style={{ marginTop: "12px" }}>
-            {message}
+        {searchResults.length > 0 && (
+          <div style={{ marginTop: 18 }}>
+            <div className="text-muted" style={{ marginBottom: 10 }}>
+              {searchResults.length} result{searchResults.length === 1 ? "" : "s"}
+            </div>
+            <ul className="list">
+              {searchResults.map((food) => (
+                <li key={`${food.kind}-${food.id}`}>
+                  <button
+                    type="button"
+                    className="list-row compact-mobile"
+                    onClick={() => {
+                      setSelectedFood(food);
+                      setLogMeasureMode(hasUnits(food) ? "units" : "grams");
+                      setMealMeasureMode(hasUnits(food) ? "units" : "grams");
+                    }}
+                  >
+                    {kindIcon(food.kind)}
+                    <div className="list-main">
+                      <div className="list-title">{food.name}</div>
+                      <div className="list-meta">
+                        {kindLabel(food.kind)}
+                        {food.brand ? ` · ${food.brand}` : ""}
+                        {food.barcode ? ` · ${food.barcode}` : ""}
+                      </div>
+                    </div>
+                    {food.kind !== "meal" ? (
+                      <div className="list-macros">
+                        <span className="macro cal">
+                          <strong>{Math.round(food.caloriesPer100g || 0)}</strong>
+                          <small>kcal/100g</small>
+                        </span>
+                        <span className="macro pro">
+                          <strong>{Math.round(food.proteinPer100g || 0)}</strong>
+                          <small>g/100g</small>
+                        </span>
+                      </div>
+                    ) : (
+                      <IconChevron
+                        width={20}
+                        height={20}
+                        style={{ color: "var(--text-faint)" }}
+                      />
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
-        ) : null}
+        )}
       </section>
 
-      {/* Search results */}
-      {searchResults.length > 0 && !selectedFood && (
-        <section className="card">
-          <h3>Results ({searchResults.length})</h3>
-          <div className="table-wrapper">
-            <table className="table-list">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th>Calories/100g</th>
-                  <th>Protein/100g</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {searchResults.map((food) => (
-                  <tr key={`${food.kind}-${food.id}`}>
-                    <td>
-                      {food.name}
-                      {food.barcode ? (
-                        <div style={{ fontSize: "0.8em", color: "#666" }}>
-                          📦 {food.barcode}
-                        </div>
-                      ) : null}
-                      {food.brand ? (
-                        <div style={{ fontSize: "0.8em", color: "#666" }}>
-                          {food.brand}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td>
-                      {food.kind === "meal"
-                        ? "🍽️ Meal"
-                        : food.kind === "barcodeProduct"
-                          ? "📦 Barcode"
-                          : "🥗 Ingredient"}
-                    </td>
-                    <td>
-                      {food.caloriesPer100g
-                        ? Math.round(food.caloriesPer100g)
-                        : "-"}
-                    </td>
-                    <td>
-                      {food.proteinPer100g
-                        ? Math.round(food.proteinPer100g)
-                        : "-"}
-                    </td>
-                    <td>
-                      <button
-                        className="button button-secondary"
-                        type="button"
-                        onClick={() => {
-                          setSelectedFood(food);
-                          setLogMeasureMode(
-                            food.kind === "ingredient" && !!food.gramsPerUnit
-                              ? "units"
-                              : "grams",
-                          );
-                        }}
-                      >
-                        Select
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
-      {/* Selected food actions */}
-      {selectedFood && (
-        <section className="card">
-          <h3>{selectedFood.name}</h3>
-          <div
-            style={{
-              padding: "12px",
-              backgroundColor: "#f5f5f5",
-              borderRadius: "4px",
-              marginBottom: "12px",
-            }}
-          >
-            {selectedFood.kind === "meal" ? (
-              <p>
-                Composite meal with {selectedFood.ingredients?.length || 0}{" "}
-                ingredients
-              </p>
-            ) : (
-              <>
-                <p>Calories: {selectedFood.caloriesPer100g} / 100g</p>
-                <p>Protein: {selectedFood.proteinPer100g}g / 100g</p>
-                {selectedFood.kind === "ingredient" &&
-                selectedFood.unitName &&
-                selectedFood.gramsPerUnit ? (
-                  <p>
-                    Unit: 1 {selectedFood.unitName} ={" "}
-                    {Number(selectedFood.gramsPerUnit).toFixed(2)}g
-                    {selectedFood.caloriesPerUnit
-                      ? `, ${Number(selectedFood.caloriesPerUnit).toFixed(2)} kcal`
-                      : ""}
-                  </p>
-                ) : null}
-              </>
-            )}
-          </div>
-
-          {selectedFood.kind === "meal" ? (
-            <div
-              style={{
-                display: "flex",
-                gap: "8px",
-                alignItems: "center",
-                flexWrap: "wrap",
-              }}
-            >
-              <span className="form-note">
-                Logs full meal automatically (uses ingredient totals)
-              </span>
-              <button
-                className="button"
-                type="button"
-                onClick={logNow}
-                disabled={loading}
-              >
-                {loading ? "Adding..." : "Log full meal"}
-              </button>
-            </div>
-          ) : (
-            <div className="grid-col-3">
-              {selectedFood.kind === "ingredient" &&
-              selectedFood.unitName &&
-              selectedFood.gramsPerUnit ? (
-                <label>
-                  Amount type (Log)
-                  <select
-                    value={logMeasureMode}
-                    onChange={(e) =>
-                      setLogMeasureMode(e.target.value as "grams" | "units")
-                    }
-                  >
-                    <option value="units">
-                      Units ({selectedFood.unitName})
-                    </option>
-                    <option value="grams">Grams</option>
-                  </select>
-                </label>
-              ) : null}
-              {selectedFood.kind === "ingredient" &&
-              logMeasureMode === "units" &&
-              selectedFood.unitName ? (
-                <label>
-                  Units ({selectedFood.unitName})
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={unitsForLog}
-                    onChange={(e) =>
-                      setUnitsForLog(Math.max(0, Number(e.target.value)))
-                    }
-                  />
-                </label>
-              ) : (
-                <label>
-                  Grams
-                  <input
-                    type="number"
-                    value={gramsForLog}
-                    onChange={(e) =>
-                      setGramsForLog(Math.max(0, Number(e.target.value)))
-                    }
-                  />
-                </label>
-              )}
-              <div>
-                <button
-                  className="button"
-                  type="button"
-                  onClick={logNow}
-                  disabled={loading}
-                >
-                  {loading ? "Adding..." : "Log now"}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {selectedFood.kind !== "meal" && (
-            <div className="grid-col-3">
-              {selectedFood.kind === "ingredient" &&
-              selectedFood.unitName &&
-              selectedFood.gramsPerUnit ? (
-                <label>
-                  Amount type (Meal)
-                  <select
-                    value={mealMeasureMode}
-                    onChange={(e) =>
-                      setMealMeasureMode(e.target.value as "grams" | "units")
-                    }
-                  >
-                    <option value="units">
-                      Units ({selectedFood.unitName})
-                    </option>
-                    <option value="grams">Grams</option>
-                  </select>
-                </label>
-              ) : null}
-              {selectedFood.kind === "ingredient" &&
-              mealMeasureMode === "units" &&
-              selectedFood.unitName ? (
-                <label>
-                  Units ({selectedFood.unitName})
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={unitsForMeal}
-                    onChange={(e) =>
-                      setUnitsForMeal(Math.max(0, Number(e.target.value)))
-                    }
-                  />
-                </label>
-              ) : (
-                <label>
-                  Grams
-                  <input
-                    type="number"
-                    value={gramsForMeal}
-                    onChange={(e) =>
-                      setGramsForMeal(Math.max(0, Number(e.target.value)))
-                    }
-                  />
-                </label>
-              )}
-              <div>
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  onClick={addToMeal}
-                >
-                  Add to meal
-                </button>
-              </div>
-            </div>
-          )}
-          <div
-            style={{
-              display: "flex",
-              gap: "8px",
-              marginTop: "8px",
-              flexWrap: "wrap",
-            }}
-          >
-            {selectedFood.kind === "meal" && (
-              <>
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  onClick={() => startEditMeal(selectedFood.id)}
-                  disabled={loading}
-                >
-                  Edit meal
-                </button>
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  onClick={() => handleDeleteMeal(selectedFood.id)}
-                  disabled={loading}
-                >
-                  Delete meal
-                </button>
-              </>
-            )}
-            {selectedFood.kind === "ingredient" && (
-              <>
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  onClick={() => startEditIngredient(selectedFood)}
-                  disabled={loading}
-                >
-                  Edit ingredient
-                </button>
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  onClick={() => handleDeleteIngredient(selectedFood.id)}
-                  disabled={loading}
-                >
-                  Delete ingredient
-                </button>
-              </>
-            )}
-          </div>
-
-          {ingredientEditor &&
-            selectedFood.kind === "ingredient" &&
-            selectedFood.id === ingredientEditor.id && (
-              <div
-                style={{
-                  marginTop: "12px",
-                  padding: "12px",
-                  border: "1px solid #d6deeb",
-                  borderRadius: "8px",
-                  backgroundColor: "#f7f9fc",
-                }}
-              >
-                <h4 style={{ marginTop: 0 }}>Edit ingredient</h4>
-                <div className="grid-col-2" style={{ marginBottom: "8px" }}>
-                  <label>
-                    Name
-                    <input
-                      type="text"
-                      value={ingredientEditor.name}
-                      onChange={(e) =>
-                        setIngredientEditor((prev) =>
-                          prev ? { ...prev, name: e.target.value } : prev,
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    Calories / 100g
-                    <input
-                      type="number"
-                      min="0"
-                      value={ingredientEditor.caloriesPer100g}
-                      onChange={(e) =>
-                        setIngredientEditor((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                caloriesPer100g: Math.max(
-                                  0,
-                                  Number(e.target.value),
-                                ),
-                              }
-                            : prev,
-                        )
-                      }
-                    />
-                  </label>
-                </div>
-                <div className="grid-col-2" style={{ marginBottom: "8px" }}>
-                  <label>
-                    Protein / 100g
-                    <input
-                      type="number"
-                      min="0"
-                      value={ingredientEditor.proteinPer100g}
-                      onChange={(e) =>
-                        setIngredientEditor((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                proteinPer100g: Math.max(
-                                  0,
-                                  Number(e.target.value),
-                                ),
-                              }
-                            : prev,
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    Unit name
-                    <input
-                      type="text"
-                      value={ingredientEditor.unitName}
-                      onChange={(e) =>
-                        setIngredientEditor((prev) =>
-                          prev ? { ...prev, unitName: e.target.value } : prev,
-                        )
-                      }
-                      placeholder="e.g., ricecake"
-                    />
-                  </label>
-                </div>
-                <div className="grid-col-2" style={{ marginBottom: "8px" }}>
-                  <label>
-                    Grams per unit
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={ingredientEditor.gramsPerUnit}
-                      onChange={(e) =>
-                        setIngredientEditor((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                gramsPerUnit: Math.max(
-                                  0,
-                                  Number(e.target.value),
-                                ),
-                              }
-                            : prev,
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    Calories per unit
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={ingredientEditor.caloriesPerUnit}
-                      onChange={(e) =>
-                        setIngredientEditor((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                caloriesPerUnit: Math.max(
-                                  0,
-                                  Number(e.target.value),
-                                ),
-                              }
-                            : prev,
-                        )
-                      }
-                    />
-                  </label>
-                </div>
-                <div className="grid-col-2" style={{ marginBottom: "8px" }}>
-                  <label>
-                    Protein per unit
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={ingredientEditor.proteinPerUnit}
-                      onChange={(e) =>
-                        setIngredientEditor((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                proteinPerUnit: Math.max(
-                                  0,
-                                  Number(e.target.value),
-                                ),
-                              }
-                            : prev,
-                        )
-                      }
-                    />
-                  </label>
-                </div>
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <button
-                    className="button"
-                    type="button"
-                    onClick={saveIngredientEdit}
-                    disabled={loading}
-                  >
-                    Save changes
-                  </button>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() => setIngredientEditor(null)}
-                    disabled={loading}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-          <button
-            className="button button-secondary"
-            type="button"
-            onClick={() => {
-              setSelectedFood(null);
-              setGramsForLog(100);
-              setUnitsForLog(1);
-              setLogMeasureMode("grams");
-              setIngredientEditor(null);
-            }}
-            style={{ marginTop: "8px" }}
-          >
-            Clear
-          </button>
-        </section>
-      )}
-
-      {/* Barcode fallback creator */}
+      {/* Barcode not found */}
       {showBarcodeCreator && (
-        <section
-          className="card"
-          style={{
-            backgroundColor: "#fff9e6",
-            borderLeft: "4px solid #ff9800",
-          }}
-        >
-          <h3>📦 Create New Barcode Product</h3>
-          <p>This barcode wasn't found. Add it to your database:</p>
-
+        <section className="card callout">
+          <div className="card-header">
+            <h3>Add this barcode</h3>
+            <span className="pill pill-cal">
+              <IconBarcode />
+              {barcodeCreatorData.barcode}
+            </span>
+          </div>
+          <p className="text-muted">
+            We don't know this product yet. Copy the values from the package
+            label and it'll be found next time.
+          </p>
           <div className="grid-col-2">
-            <label>
-              Barcode
-              <input
-                type="text"
-                value={barcodeCreatorData.barcode}
-                onChange={(e) =>
-                  setBarcodeCreatorData({
-                    ...barcodeCreatorData,
-                    barcode: e.target.value,
-                  })
-                }
-                disabled
-              />
-            </label>
-            <label>
-              Brand
-              <input
-                type="text"
-                value={barcodeCreatorData.brand}
-                onChange={(e) =>
-                  setBarcodeCreatorData({
-                    ...barcodeCreatorData,
-                    brand: e.target.value,
-                  })
-                }
-                placeholder="Optional"
-              />
-            </label>
             <label>
               Product name
               <input
@@ -1354,9 +1020,23 @@ export default function FoodPage() {
               />
             </label>
             <label>
-              Calories / 100g
+              Brand <span className="field-hint">optional</span>
+              <input
+                type="text"
+                value={barcodeCreatorData.brand}
+                onChange={(e) =>
+                  setBarcodeCreatorData({
+                    ...barcodeCreatorData,
+                    brand: e.target.value,
+                  })
+                }
+              />
+            </label>
+            <label>
+              Calories per 100 g
               <input
                 type="number"
+                inputMode="decimal"
                 value={barcodeCreatorData.caloriesPer100g}
                 onChange={(e) =>
                   setBarcodeCreatorData({
@@ -1368,9 +1048,10 @@ export default function FoodPage() {
               />
             </label>
             <label>
-              Protein / 100g
+              Protein per 100 g
               <input
                 type="number"
+                inputMode="decimal"
                 value={barcodeCreatorData.proteinPer100g}
                 onChange={(e) =>
                   setBarcodeCreatorData({
@@ -1382,18 +1063,17 @@ export default function FoodPage() {
               />
             </label>
           </div>
-
-          <div className="grid-col-2">
+          <div className="form-actions" style={{ marginTop: 16 }}>
             <button
               className="button"
               type="button"
               onClick={createBarcodeProduct}
               disabled={loading}
             >
-              {loading ? "Creating..." : "Create product"}
+              {loading ? "Adding..." : "Add product"}
             </button>
             <button
-              className="button button-secondary"
+              className="button button-ghost"
               type="button"
               onClick={() => {
                 setShowBarcodeCreator(false);
@@ -1414,130 +1094,192 @@ export default function FoodPage() {
       {/* Meal builder */}
       <section className="card">
         {!buildingMeal ? (
-          <button
-            className="button"
-            type="button"
-            onClick={() => setBuildingMeal(true)}
-          >
-            🍽️ Build a Meal
-          </button>
+          <div className="toolbar">
+            <div>
+              <h3 style={{ marginBottom: 4 }}>Build a meal</h3>
+              <div className="text-muted">
+                Save a combination of ingredients and log it in one tap.
+              </div>
+            </div>
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={() => setBuildingMeal(true)}
+            >
+              <IconBowl />
+              Build a meal
+            </button>
+          </div>
         ) : (
-          <>
-            <h2>{editingMealId ? "Edit Meal" : "Meal Builder Studio"}</h2>
-
-            {/* Live macro banner */}
-            {mealMacros && (
-              <div
-                style={{
-                  display: "flex",
-                  gap: "12px",
-                  padding: "16px",
-                  backgroundColor: "#e3f2fd",
-                  borderRadius: "8px",
-                  marginBottom: "16px",
-                  animation: "pulse 0.3s ease-in-out",
-                }}
+          <div className="stack">
+            <div className="card-header" style={{ marginBottom: 0 }}>
+              <h2>{editingMealId ? "Edit meal" : "New meal"}</h2>
+              <button
+                className="icon-button"
+                type="button"
+                aria-label="Close meal builder"
+                onClick={cancelMealBuilder}
               >
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: "0.9em", color: "#666" }}>
-                    Calories
-                  </div>
-                  <div
-                    style={{
-                      fontSize: "24px",
-                      fontWeight: "bold",
-                      color: "#1976d2",
-                    }}
-                  >
-                    {mealMacros.totalCalories}
-                  </div>
+                <IconClose />
+              </button>
+            </div>
+
+            {mealMacros && (
+              <div className="macro-banner">
+                <div>
+                  <small>Calories</small>
+                  <strong className="text-cal">{mealMacros.totalCalories}</strong>
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: "0.9em", color: "#666" }}>
-                    Protein
-                  </div>
-                  <div
-                    style={{
-                      fontSize: "24px",
-                      fontWeight: "bold",
-                      color: "#388e3c",
-                    }}
-                  >
-                    {mealMacros.totalProtein}g
-                  </div>
+                <div>
+                  <small>Protein</small>
+                  <strong className="text-pro">{mealMacros.totalProtein} g</strong>
                 </div>
               </div>
             )}
 
-            {/* Meal name */}
-            <label style={{ marginBottom: "16px" }}>
+            <label>
               Meal name
               <input
                 type="text"
                 value={mealName}
                 onChange={(e) => setMealName(e.target.value)}
-                placeholder="e.g., Post-Workout Shake"
+                placeholder="e.g. Post-workout shake"
               />
             </label>
 
-            {/* Add ingredient search */}
-            <div style={{ marginBottom: "16px" }}>
+            <div>
               <label>
-                Search & add ingredients
-                <input
-                  type="text"
-                  value={ingredientSearchInput}
-                  onChange={(e) => {
-                    setIngredientSearchInput(e.target.value);
-                    searchIngredients(e.target.value);
-                  }}
-                  placeholder="Type ingredient name..."
-                />
+                Add ingredients
+                <div className="search-bar">
+                  <IconSearch className="search-icon" />
+                  <input
+                    type="search"
+                    value={ingredientSearchInput}
+                    onChange={(e) => {
+                      setIngredientSearchInput(e.target.value);
+                      searchIngredients(e.target.value);
+                    }}
+                    placeholder="Start typing an ingredient"
+                  />
+                </div>
               </label>
-
               {ingredientSearchResults.length > 0 && (
-                <div
-                  style={{
-                    marginTop: "8px",
-                    border: "1px solid #ddd",
-                    borderRadius: "4px",
-                  }}
-                >
+                <div className="suggestions">
                   {ingredientSearchResults.map((ing) => (
                     <button
                       key={ing.id}
                       type="button"
                       onClick={() => addIngredientToMeal(ing)}
-                      style={{
-                        display: "block",
-                        width: "100%",
-                        padding: "8px",
-                        border: "none",
-                        borderBottom: "1px solid #eee",
-                        textAlign: "left",
-                        cursor: "pointer",
-                        backgroundColor: "transparent",
-                      }}
                     >
-                      {ing.name}
+                      <span>{ing.name}</span>
+                      <IconPlus
+                        width={18}
+                        height={18}
+                        style={{ color: "var(--pro)" }}
+                      />
                     </button>
                   ))}
                 </div>
               )}
+            </div>
 
-              <div
-                style={{
-                  marginTop: "12px",
-                  padding: "12px",
-                  backgroundColor: "#f7f9fc",
-                  borderRadius: "8px",
-                  border: "1px dashed #c9d2e3",
-                }}
-              >
-                <h4 style={{ marginTop: 0, marginBottom: "8px" }}>
-                  Can’t find it? Create ingredient
-                </h4>
-                <div className="grid-col-2" style={{ marginBottom: "8px" }}>
+            {mealIngredients.length > 0 ? (
+              <ul className="list">
+                {mealIngredients.map((ing) => {
+                  const displayGrams =
+                    ing.measureMode === "units" &&
+                    ing.units !== undefined &&
+                    ing.gramsPerUnit
+                      ? ing.units * ing.gramsPerUnit
+                      : ing.grams || 0;
+                  return (
+                    <li key={ing.id} className="list-row meal-ingredient-row">
+                      <div className="list-main">
+                        <div className="list-title">{ing.name}</div>
+                        <div className="list-meta">
+                          <span className="text-cal">
+                            {Math.round((ing.caloriesPer100g * displayGrams) / 100)} kcal
+                          </span>
+                          {" · "}
+                          <span className="text-pro">
+                            {Math.round((ing.proteinPer100g * displayGrams) / 100)} g protein
+                          </span>
+                        </div>
+                      </div>
+                      <div className="amount-input">
+                        {ing.gramsPerUnit && ing.measureMode === "units" ? (
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            aria-label={`${ing.name} units`}
+                            value={ing.units || 1}
+                            onChange={(e) =>
+                              updateMealIngredientUnits(
+                                ing.id,
+                                Number(e.target.value),
+                              )
+                            }
+                            min="0"
+                            step="0.01"
+                          />
+                        ) : (
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            aria-label={`${ing.name} grams`}
+                            value={ing.grams || 0}
+                            onChange={(e) =>
+                              updateMealIngredientGrams(
+                                ing.id,
+                                Number(e.target.value),
+                              )
+                            }
+                            min="0"
+                          />
+                        )}
+                        {ing.gramsPerUnit ? (
+                          <select
+                            aria-label="Measure"
+                            value={ing.measureMode || "grams"}
+                            onChange={(e) =>
+                              updateMealIngredientMeasureMode(
+                                ing.id,
+                                e.target.value as "grams" | "units",
+                              )
+                            }
+                          >
+                            <option value="units">{ing.unitName || "units"}</option>
+                            <option value="grams">g</option>
+                          </select>
+                        ) : (
+                          <span className="text-muted">g</span>
+                        )}
+                      </div>
+                      <button
+                        className="icon-button danger"
+                        type="button"
+                        aria-label={`Remove ${ing.name}`}
+                        onClick={() => removeFromMeal(ing.id)}
+                      >
+                        <IconTrash />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="empty-state" style={{ padding: "12px 0" }}>
+                <p>No ingredients yet. Search above to add the first one.</p>
+              </div>
+            )}
+
+            <details className="disclosure card-inset card-dashed">
+              <summary>
+                <IconChevron />
+                Can't find it? Create an ingredient
+              </summary>
+              <div className="stack" style={{ marginTop: 12 }}>
+                <div className="grid-col-2">
                   <label>
                     Ingredient name
                     <input
@@ -1549,57 +1291,14 @@ export default function FoodPage() {
                           name: e.target.value,
                         }))
                       }
-                      placeholder="e.g., Cooked Lentils"
+                      placeholder="e.g. Cooked lentils"
                     />
                   </label>
+                  {newIngredientNumber("grams", "Grams in this meal")}
+                  {newIngredientNumber("caloriesPer100g", "Calories per 100 g")}
+                  {newIngredientNumber("proteinPer100g", "Protein per 100 g")}
                   <label>
-                    Grams for this meal
-                    <input
-                      type="number"
-                      min="0"
-                      value={newIngredientData.grams}
-                      onChange={(e) =>
-                        setNewIngredientData((prev) => ({
-                          ...prev,
-                          grams: Math.max(0, Number(e.target.value)),
-                        }))
-                      }
-                    />
-                  </label>
-                </div>
-                <div className="grid-col-2" style={{ marginBottom: "8px" }}>
-                  <label>
-                    Calories / 100g
-                    <input
-                      type="number"
-                      min="0"
-                      value={newIngredientData.caloriesPer100g}
-                      onChange={(e) =>
-                        setNewIngredientData((prev) => ({
-                          ...prev,
-                          caloriesPer100g: Math.max(0, Number(e.target.value)),
-                        }))
-                      }
-                    />
-                  </label>
-                  <label>
-                    Protein / 100g
-                    <input
-                      type="number"
-                      min="0"
-                      value={newIngredientData.proteinPer100g}
-                      onChange={(e) =>
-                        setNewIngredientData((prev) => ({
-                          ...prev,
-                          proteinPer100g: Math.max(0, Number(e.target.value)),
-                        }))
-                      }
-                    />
-                  </label>
-                </div>
-                <div className="grid-col-2" style={{ marginBottom: "8px" }}>
-                  <label>
-                    Unit name (optional)
+                    Unit name <span className="field-hint">optional</span>
                     <input
                       type="text"
                       value={newIngredientData.unitName}
@@ -1609,324 +1308,417 @@ export default function FoodPage() {
                           unitName: e.target.value,
                         }))
                       }
-                      placeholder="e.g., ricecake"
+                      placeholder="e.g. rice cake"
                     />
                   </label>
-                  <label>
-                    Grams per unit
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={newIngredientData.gramsPerUnit}
-                      onChange={(e) =>
-                        setNewIngredientData((prev) => ({
-                          ...prev,
-                          gramsPerUnit: Math.max(0, Number(e.target.value)),
-                        }))
-                      }
-                    />
-                  </label>
+                  {newIngredientNumber("gramsPerUnit", "Grams per unit")}
+                  {newIngredientNumber("caloriesPerUnit", "Calories per unit")}
+                  {newIngredientNumber("proteinPerUnit", "Protein per unit")}
                 </div>
-                <div className="grid-col-2" style={{ marginBottom: "8px" }}>
-                  <label>
-                    Calories per unit (optional)
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={newIngredientData.caloriesPerUnit}
-                      onChange={(e) =>
-                        setNewIngredientData((prev) => ({
-                          ...prev,
-                          caloriesPerUnit: Math.max(0, Number(e.target.value)),
-                        }))
-                      }
-                    />
-                  </label>
-                  <label>
-                    Protein per unit (optional)
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={newIngredientData.proteinPerUnit}
-                      onChange={(e) =>
-                        setNewIngredientData((prev) => ({
-                          ...prev,
-                          proteinPerUnit: Math.max(0, Number(e.target.value)),
-                        }))
-                      }
-                    />
-                  </label>
-                </div>
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    disabled={loading}
-                    onClick={() => createIngredient(false)}
-                  >
-                    {loading ? "Saving..." : "Save ingredient only"}
-                  </button>
+                <div className="form-actions">
                   <button
                     className="button"
                     type="button"
                     disabled={loading}
                     onClick={() => createIngredient(true)}
                   >
-                    {loading ? "Saving..." : "Create & add to meal"}
+                    {loading ? "Saving..." : "Create and add to meal"}
+                  </button>
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    disabled={loading}
+                    onClick={() => createIngredient(false)}
+                  >
+                    Save ingredient only
                   </button>
                 </div>
               </div>
-            </div>
+            </details>
 
-            {/* Ingredients list with editable grams */}
-            {mealIngredients.length > 0 && (
-              <div style={{ marginBottom: "16px" }}>
-                <h4>Ingredients</h4>
-                <div className="table-wrapper">
-                  <table className="table-list">
-                    <thead>
-                      <tr>
-                        <th>Ingredient</th>
-                        <th>Amount</th>
-                        <th>Calories</th>
-                        <th>Protein</th>
-                        <th></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {mealIngredients.map((ing) => {
-                        const displayGrams =
-                          ing.measureMode === "units" &&
-                          ing.units !== undefined &&
-                          ing.gramsPerUnit
-                            ? ing.units * ing.gramsPerUnit
-                            : ing.grams || 0;
-                        return (
-                          <tr key={ing.id}>
-                            <td>{ing.name}</td>
-                            <td>
-                              {ing.gramsPerUnit ? (
-                                <>
-                                  {ing.measureMode === "units" ? (
-                                    <input
-                                      type="number"
-                                      value={ing.units || 1}
-                                      onChange={(e) =>
-                                        updateMealIngredientUnits(
-                                          ing.id,
-                                          Number(e.target.value),
-                                        )
-                                      }
-                                      style={{ width: "60px" }}
-                                      min="0"
-                                      step="0.01"
-                                    />
-                                  ) : (
-                                    <input
-                                      type="number"
-                                      value={ing.grams || 0}
-                                      onChange={(e) =>
-                                        updateMealIngredientGrams(
-                                          ing.id,
-                                          Number(e.target.value),
-                                        )
-                                      }
-                                      style={{ width: "60px" }}
-                                      min="0"
-                                    />
-                                  )}
-                                  <select
-                                    value={ing.measureMode || "grams"}
-                                    onChange={(e) =>
-                                      updateMealIngredientMeasureMode(
-                                        ing.id,
-                                        e.target.value as "grams" | "units",
-                                      )
-                                    }
-                                    style={{ marginLeft: "4px" }}
-                                  >
-                                    <option value="units">
-                                      {ing.unitName || "units"}
-                                    </option>
-                                    <option value="grams">g</option>
-                                  </select>
-                                </>
-                              ) : (
-                                <input
-                                  type="number"
-                                  value={ing.grams || 0}
-                                  onChange={(e) =>
-                                    updateMealIngredientGrams(
-                                      ing.id,
-                                      Number(e.target.value),
-                                    )
-                                  }
-                                  style={{ width: "60px" }}
-                                  min="0"
-                                />
-                              )}
-                            </td>
-                            <td>
-                              {Math.round(
-                                (ing.caloriesPer100g * displayGrams) / 100,
-                              )}
-                            </td>
-                            <td>
-                              {Math.round(
-                                (ing.proteinPer100g * displayGrams) / 100,
-                              )}
-                              g
-                            </td>
-                            <td>
-                              <button
-                                className="button button-secondary"
-                                type="button"
-                                onClick={() => removeFromMeal(ing.id)}
-                              >
-                                ✕
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {/* Save/Cancel */}
-            <div className="grid-col-2">
+            <div className="form-actions">
               <button
                 className="button"
                 type="button"
                 onClick={saveMeal}
                 disabled={loading}
               >
-                {loading
-                  ? "Saving..."
-                  : editingMealId
-                    ? "✓ Update meal"
-                    : "✓ Save meal"}
+                <IconCheck />
+                {loading ? "Saving..." : editingMealId ? "Update meal" : "Save meal"}
               </button>
               <button
-                className="button button-secondary"
+                className="button button-ghost"
                 type="button"
-                onClick={() => {
-                  setBuildingMeal(false);
-                  setEditingMealId(null);
-                  setMealName("");
-                  setMealIngredients([]);
-                  setIngredientSearchInput("");
-                }}
+                onClick={cancelMealBuilder}
               >
                 Cancel
               </button>
             </div>
-          </>
+          </div>
         )}
       </section>
 
-      {/* Today's log */}
+      {/* Entries for the selected day */}
       <section className="card">
-        <h2>Today's Entries</h2>
+        <div className="card-header">
+          <h2>Logged</h2>
+          <div className="food-summary">
+            <span className="pill pill-cal">{dayTotals.calories} kcal</span>
+            <span className="pill pill-pro">{dayTotals.protein} g protein</span>
+          </div>
+        </div>
+        {entries.length === 0 ? (
+          <div className="empty-state">
+            <IconBowl />
+            <p>Nothing logged for this day yet.</p>
+          </div>
+        ) : (
+          <ul className="list">
+            {entries.map((entry) => {
+              const macros = entryMacros(entry);
+              return (
+                <li key={entry.id} className="list-row">
+                  {kindIcon(entry.type)}
+                  <div className="list-main">
+                    <div className="list-title">{entry.product.name}</div>
+                    <div className="list-meta">{Math.round(entry.grams)} g</div>
+                  </div>
+                  <div className="row" style={{ flexWrap: "nowrap", gap: 14 }}>
+                    <div className="list-macros">
+                      <span className="macro cal">
+                        <strong>{macros.calories}</strong>
+                        <small>kcal</small>
+                      </span>
+                      <span className="macro pro">
+                        <strong>{macros.protein}</strong>
+                        <small>g protein</small>
+                      </span>
+                    </div>
+                    <div className="list-actions">
+                      <button
+                        className="icon-button"
+                        type="button"
+                        aria-label={`Edit ${entry.product.name}`}
+                        onClick={() => startEditing(entry)}
+                      >
+                        <IconEdit />
+                      </button>
+                      <button
+                        className="icon-button danger"
+                        type="button"
+                        aria-label={`Delete ${entry.product.name}`}
+                        onClick={() => deleteEntry(entry.id)}
+                      >
+                        <IconTrash />
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
-        {editingEntryId ? (
-          <div className="grid-col-2" style={{ marginBottom: "16px" }}>
+      {/* Selected food sheet */}
+      {selectedFood && (
+        <Sheet
+          title={selectedFood.name}
+          subtitle={
+            <span className="row" style={{ gap: 6 }}>
+              <span className="pill">{kindLabel(selectedFood.kind)}</span>
+              {selectedFood.kind !== "meal" ? (
+                <>
+                  <span className="pill pill-cal">
+                    {Math.round(selectedFood.caloriesPer100g || 0)} kcal / 100 g
+                  </span>
+                  <span className="pill pill-pro">
+                    {Math.round(selectedFood.proteinPer100g || 0)} g protein / 100 g
+                  </span>
+                </>
+              ) : null}
+            </span>
+          }
+          onClose={closeSelectedFood}
+        >
+          <div className="stack">
+            {selectedFood.kind === "meal" ? (
+              <div className="card-inset">
+                <p className="text-muted">
+                  {selectedFood.ingredients?.length || 0} ingredients. Logs the
+                  whole meal using the saved amounts.
+                </p>
+                <button
+                  className="button button-block"
+                  type="button"
+                  onClick={logNow}
+                  disabled={loading}
+                >
+                  <IconPlus />
+                  {loading ? "Logging..." : "Log full meal"}
+                </button>
+              </div>
+            ) : (
+              <>
+                {hasUnits(selectedFood) ? (
+                  <div className="text-muted">
+                    1 {selectedFood.unitName} ={" "}
+                    {Number(selectedFood.gramsPerUnit).toFixed(0)} g
+                    {selectedFood.caloriesPerUnit
+                      ? ` · ${Number(selectedFood.caloriesPerUnit).toFixed(0)} kcal`
+                      : ""}
+                  </div>
+                ) : null}
+
+                <div className="card-inset stack">
+                  <h4 style={{ margin: 0 }}>Log to {date}</h4>
+                  {hasUnits(selectedFood) ? (
+                    <div className="segmented" role="group" aria-label="Measure">
+                      <button
+                        type="button"
+                        aria-pressed={logMeasureMode === "units"}
+                        onClick={() => setLogMeasureMode("units")}
+                      >
+                        {selectedFood.unitName}
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={logMeasureMode === "grams"}
+                        onClick={() => setLogMeasureMode("grams")}
+                      >
+                        Grams
+                      </button>
+                    </div>
+                  ) : null}
+                  <div className="row" style={{ flexWrap: "nowrap" }}>
+                    {hasUnits(selectedFood) && logMeasureMode === "units" ? (
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        aria-label={`Amount in ${selectedFood.unitName}`}
+                        min="0"
+                        step="0.01"
+                        value={unitsForLog}
+                        onChange={(e) =>
+                          setUnitsForLog(Math.max(0, Number(e.target.value)))
+                        }
+                      />
+                    ) : (
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        aria-label="Amount in grams"
+                        value={gramsForLog}
+                        onChange={(e) =>
+                          setGramsForLog(Math.max(0, Number(e.target.value)))
+                        }
+                      />
+                    )}
+                    <button
+                      className="button"
+                      type="button"
+                      onClick={logNow}
+                      disabled={loading}
+                    >
+                      <IconPlus />
+                      {loading ? "Logging..." : "Log"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="card-inset stack">
+                  <h4 style={{ margin: 0 }}>
+                    {buildingMeal ? "Add to current meal" : "Add to a new meal"}
+                  </h4>
+                  {hasUnits(selectedFood) ? (
+                    <div className="segmented" role="group" aria-label="Measure">
+                      <button
+                        type="button"
+                        aria-pressed={mealMeasureMode === "units"}
+                        onClick={() => setMealMeasureMode("units")}
+                      >
+                        {selectedFood.unitName}
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={mealMeasureMode === "grams"}
+                        onClick={() => setMealMeasureMode("grams")}
+                      >
+                        Grams
+                      </button>
+                    </div>
+                  ) : null}
+                  <div className="row" style={{ flexWrap: "nowrap" }}>
+                    {hasUnits(selectedFood) && mealMeasureMode === "units" ? (
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        aria-label={`Meal amount in ${selectedFood.unitName}`}
+                        min="0"
+                        step="0.01"
+                        value={unitsForMeal}
+                        onChange={(e) =>
+                          setUnitsForMeal(Math.max(0, Number(e.target.value)))
+                        }
+                      />
+                    ) : (
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        aria-label="Meal amount in grams"
+                        value={gramsForMeal}
+                        onChange={(e) =>
+                          setGramsForMeal(Math.max(0, Number(e.target.value)))
+                        }
+                      />
+                    )}
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      onClick={addSelectedToMeal}
+                    >
+                      <IconBowl />
+                      Add to meal
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {ingredientEditor &&
+            selectedFood.kind === "ingredient" &&
+            selectedFood.id === ingredientEditor.id ? (
+              <div className="card-inset stack">
+                <h4 style={{ margin: 0 }}>Edit ingredient</h4>
+                <div className="grid-col-2">
+                  <label>
+                    Name
+                    <input
+                      type="text"
+                      value={ingredientEditor.name}
+                      onChange={(e) =>
+                        setIngredientEditor((prev) =>
+                          prev ? { ...prev, name: e.target.value } : prev,
+                        )
+                      }
+                    />
+                  </label>
+                  {editorNumber("caloriesPer100g", "Calories per 100 g")}
+                  {editorNumber("proteinPer100g", "Protein per 100 g")}
+                  <label>
+                    Unit name
+                    <input
+                      type="text"
+                      value={ingredientEditor.unitName}
+                      onChange={(e) =>
+                        setIngredientEditor((prev) =>
+                          prev ? { ...prev, unitName: e.target.value } : prev,
+                        )
+                      }
+                      placeholder="e.g. rice cake"
+                    />
+                  </label>
+                  {editorNumber("gramsPerUnit", "Grams per unit")}
+                  {editorNumber("caloriesPerUnit", "Calories per unit")}
+                  {editorNumber("proteinPerUnit", "Protein per unit")}
+                </div>
+                <div className="form-actions">
+                  <button
+                    className="button"
+                    type="button"
+                    onClick={saveIngredientEdit}
+                    disabled={loading}
+                  >
+                    Save changes
+                  </button>
+                  <button
+                    className="button button-ghost"
+                    type="button"
+                    onClick={() => setIngredientEditor(null)}
+                    disabled={loading}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {selectedFood.kind !== "barcodeProduct" && !ingredientEditor ? (
+              <div className="form-actions">
+                <button
+                  className="button button-secondary button-sm"
+                  type="button"
+                  disabled={loading}
+                  onClick={() =>
+                    selectedFood.kind === "meal"
+                      ? startEditMeal(selectedFood.id)
+                      : startEditIngredient(selectedFood)
+                  }
+                >
+                  <IconEdit />
+                  {selectedFood.kind === "meal" ? "Edit meal" : "Edit ingredient"}
+                </button>
+                <button
+                  className="button button-danger button-sm"
+                  type="button"
+                  disabled={loading}
+                  onClick={() =>
+                    selectedFood.kind === "meal"
+                      ? handleDeleteMeal(selectedFood.id)
+                      : handleDeleteIngredient(selectedFood.id)
+                  }
+                >
+                  <IconTrash />
+                  {selectedFood.kind === "meal" ? "Delete meal" : "Delete ingredient"}
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </Sheet>
+      )}
+
+      {/* Edit entry sheet */}
+      {editingEntryId && (
+        <Sheet
+          title="Edit amount"
+          subtitle={editingEntry?.product?.name}
+          onClose={() => setEditingEntryId(null)}
+        >
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveEdit();
+            }}
+          >
             <label>
               Grams
               <input
                 type="number"
+                inputMode="decimal"
                 value={editingGrams}
                 onChange={(e) => setEditingGrams(Number(e.target.value))}
+                autoFocus
               />
             </label>
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button className="button" type="button" onClick={saveEdit}>
-                ✓ Save
+            <div className="form-actions">
+              <button className="button" type="submit">
+                <IconCheck />
+                Save
               </button>
               <button
-                className="button button-secondary"
+                className="button button-ghost"
                 type="button"
                 onClick={() => setEditingEntryId(null)}
               >
                 Cancel
               </button>
             </div>
-          </div>
-        ) : null}
+          </form>
+        </Sheet>
+      )}
 
-        <div className="table-wrapper">
-          <table className="table-list">
-            <thead>
-              <tr>
-                <th>Food</th>
-                <th>Grams</th>
-                <th>Calories</th>
-                <th>Protein</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={5}
-                    style={{ textAlign: "center", color: "#999" }}
-                  >
-                    No entries yet
-                  </td>
-                </tr>
-              ) : (
-                entries.map((entry) => (
-                  <tr key={entry.id}>
-                    <td>{entry.product.name}</td>
-                    <td>{entry.grams}g</td>
-                    <td>
-                      {Math.round(
-                        entry.product.caloriesPer100g * (entry.grams / 100),
-                      )}
-                    </td>
-                    <td>
-                      {Math.round(
-                        entry.product.proteinPer100g * (entry.grams / 100),
-                      )}
-                      g
-                    </td>
-                    <td>
-                      <button
-                        className="button button-secondary"
-                        type="button"
-                        onClick={() => startEditing(entry)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        className="button button-secondary"
-                        type="button"
-                        onClick={() => deleteEntry(entry.id)}
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <style>{`
-        @keyframes pulse {
-          0% { opacity: 0.8; }
-          50% { opacity: 1; }
-          100% { opacity: 0.8; }
-        }
-      `}</style>
+      <Toast message={message} onDone={clearMessage} />
     </div>
   );
 }
