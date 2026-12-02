@@ -495,6 +495,7 @@ export class LogsService {
       kind: "ingredient" | "barcodeProduct" | "meal";
       id: string;
       name: string;
+      nameHe?: string | null;
       lastGrams: number;
       lastUsed: Date;
       count: number;
@@ -526,6 +527,7 @@ export class LogsService {
           kind: "ingredient",
           id: ing.id,
           name: ing.name,
+          nameHe: ing.nameHe,
           caloriesPer100g: ing.caloriesPer100g,
           proteinPer100g: ing.proteinPer100g,
           unitName: ing.unitName,
