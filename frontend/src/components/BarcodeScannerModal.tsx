@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { IconClose } from "./Icons";
+import { useI18n } from "../i18n";
 
 type BarcodeScannerModalProps = {
   isOpen: boolean;
@@ -23,12 +24,13 @@ export default function BarcodeScannerModal({
   onClose,
   onDetected,
 }: BarcodeScannerModalProps) {
+  const { t } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
   const scannerElementId = useId().replace(/:/g, "");
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scanLockedRef = useRef(false);
-  const [statusMessage, setStatusMessage] = useState(
-    "Starting camera preview…",
-  );
+  const [statusMessage, setStatusMessage] = useState(() => t("scanner.starting"));
   const [errorMessage, setErrorMessage] = useState("");
   const [isStarting, setIsStarting] = useState(false);
 
@@ -62,7 +64,7 @@ export default function BarcodeScannerModal({
     scanLockedRef.current = false;
     setErrorMessage("");
     setIsStarting(true);
-    setStatusMessage("Starting camera preview…");
+    setStatusMessage(tRef.current("scanner.starting"));
 
     const scanner = new Html5Qrcode(scannerElementId, false);
     scannerRef.current = scanner;
@@ -99,21 +101,19 @@ export default function BarcodeScannerModal({
 
             scanLockedRef.current = true;
             setErrorMessage("");
-            setStatusMessage(`Barcode detected: ${barcode}`);
+            setStatusMessage(tRef.current("scanner.detected", { code: barcode }));
 
             try {
               await stopScanner();
               if (isDisposed) {
                 return;
               }
-              setStatusMessage("Looking up nutrition data…");
+              setStatusMessage(tRef.current("scanner.lookingUp"));
               await onDetected(barcode);
             } catch (error: any) {
               scanLockedRef.current = false;
-              setErrorMessage(
-                error?.message || "Unable to process the scanned barcode.",
-              );
-              setStatusMessage("Close the scanner and try again.");
+              setErrorMessage(error?.message || tRef.current("scanner.processFailed"));
+              setStatusMessage(tRef.current("scanner.tryAgain"));
             }
           },
           () => {
@@ -123,7 +123,7 @@ export default function BarcodeScannerModal({
 
         if (!isDisposed) {
           setIsStarting(false);
-          setStatusMessage("Center the barcode inside the frame.");
+          setStatusMessage(tRef.current("scanner.center"));
         }
       } catch (error: any) {
         if (isDisposed) {
@@ -131,11 +131,8 @@ export default function BarcodeScannerModal({
         }
 
         setIsStarting(false);
-        setErrorMessage(
-          error?.message ||
-            "Camera access failed. Check permissions and try again.",
-        );
-        setStatusMessage("Camera unavailable.");
+        setErrorMessage(error?.message || tRef.current("scanner.cameraFailed"));
+        setStatusMessage(tRef.current("scanner.cameraUnavailable"));
       }
     };
 
@@ -162,18 +159,16 @@ export default function BarcodeScannerModal({
       >
         <div className="sheet-header">
           <div>
-            <p className="eyebrow">Barcode scanner</p>
-            <h3 id={`${scannerElementId}-title`}>Scan a food barcode</h3>
+                        <h3 id={`${scannerElementId}-title`}>{t("scanner.title")}</h3>
             <p className="text-muted scanner-lede">
-              Hold the package steady with the code inside the frame. The
-              camera stops on its own after a successful read.
+              {t("scanner.intro")}
             </p>
           </div>
           <button
             className="icon-button"
             type="button"
             onClick={onClose}
-            aria-label="Close barcode scanner"
+            aria-label={t("common.close")}
           >
             <IconClose />
           </button>
@@ -181,9 +176,9 @@ export default function BarcodeScannerModal({
 
         <div className="scanner-camera">
           <div className="scanner-camera-bar">
-            <span>Camera</span>
+            <span>{t("scanner.camera")}</span>
             <span className={`pill ${isStarting ? "" : "pill-pro"}`}>
-              {isStarting ? "Starting" : "Ready"}
+              {isStarting ? t("scanner.stateStarting") : t("scanner.stateReady")}
             </span>
           </div>
           <div className="scanner-viewport">
@@ -203,8 +198,7 @@ export default function BarcodeScannerModal({
             </div>
           ) : (
             <p className="text-muted">
-              After a read we fetch the nutrition facts and open the product so
-              you can log it.
+              {t("scanner.after")}
             </p>
           )}
         </div>

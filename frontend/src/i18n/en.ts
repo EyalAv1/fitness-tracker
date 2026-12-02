@@ -291,6 +291,37 @@ const en = {
   "progress.adaptiveNotReady": "Keep logging and weighing in. Once there's enough data, your real burn shows up here.",
   "progress.req.logged": "Days with food logged (need {n})",
   "progress.req.weighIns": "Days between first and last weigh-in (need {n})",
+
+  // Scanner
+  "scanner.title": "Scan a food barcode",
+  "scanner.intro": "Hold the package steady with the code inside the frame. The camera stops on its own after a read.",
+  "scanner.camera": "Camera",
+  "scanner.stateStarting": "Starting",
+  "scanner.stateReady": "Ready",
+  "scanner.starting": "Starting the camera…",
+  "scanner.detected": "Barcode detected: {code}",
+  "scanner.lookingUp": "Looking up nutrition data…",
+  "scanner.processFailed": "Couldn't process that barcode.",
+  "scanner.tryAgain": "Close the scanner and try again.",
+  "scanner.center": "Center the barcode inside the frame.",
+  "scanner.cameraFailed": "Couldn't open the camera. Check camera permissions and try again.",
+  "scanner.cameraUnavailable": "Camera unavailable.",
+  "scanner.after": "After a read we fetch the nutrition facts and open the product so you can log it.",
+
+  // Profile
+  "profile.schedule": "Training days",
+  "profile.scheduleIntro": "Days you usually train start as workout days, with more calories. You can still switch any day on Today.",
+  "profile.scheduleCount": "{n} training days a week",
+  "profile.body": "Body",
+  "profile.weightHint": "Weigh-ins on the Progress page keep your weight up to date automatically.",
+  "profile.targets": "Daily targets",
+  "profile.autoCalculate": "Calculate my targets from my body and goal",
+  "profile.customCalories": "Calories (kcal)",
+  "profile.customProtein": "Protein (g)",
+  "profile.languageHint": "English or Hebrew. Food names switch too when a Hebrew name exists.",
+  "profile.save": "Save profile",
+  "profile.saved": "✓ Profile saved",
+  "profile.saveFailed": "Couldn't save your profile. Try again.",
 };
 
 export type TranslationKey = keyof typeof en;

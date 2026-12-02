@@ -9,12 +9,14 @@ import ProgressPage from "./pages/ProgressPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import { PageLoading } from "./components/ui";
+import { useI18n } from "./i18n";
 
 function RequireAuth({ children }: { children: JSX.Element }) {
   const { user, loading } = useAuth();
+  const { t } = useI18n();
 
   if (loading) {
-    return <PageLoading label="Loading your account" />;
+    return <PageLoading label={t("common.loading")} />;
   }
 
   if (!user) {

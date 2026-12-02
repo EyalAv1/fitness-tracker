@@ -291,6 +291,37 @@ const he: Record<TranslationKey, string> = {
   "progress.adaptiveNotReady": "המשיכו לרשום ולהישקל. כשיהיו מספיק נתונים, ההוצאה האמיתית תופיע כאן.",
   "progress.req.logged": "ימים עם רישום אוכל (צריך {n})",
   "progress.req.weighIns": "ימים בין השקילה הראשונה לאחרונה (צריך {n})",
+
+  // Scanner
+  "scanner.title": "סריקת ברקוד",
+  "scanner.intro": "החזיקו את האריזה יציבה עם הברקוד בתוך המסגרת. המצלמה נעצרת לבד אחרי קריאה.",
+  "scanner.camera": "מצלמה",
+  "scanner.stateStarting": "מופעלת",
+  "scanner.stateReady": "מוכנה",
+  "scanner.starting": "מפעיל את המצלמה…",
+  "scanner.detected": "זוהה ברקוד: {code}",
+  "scanner.lookingUp": "מחפש ערכים תזונתיים…",
+  "scanner.processFailed": "לא הצלחנו לעבד את הברקוד.",
+  "scanner.tryAgain": "סגרו את הסורק ונסו שוב.",
+  "scanner.center": "מרכזו את הברקוד בתוך המסגרת.",
+  "scanner.cameraFailed": "לא הצלחנו לפתוח את המצלמה. בדקו את הרשאות המצלמה ונסו שוב.",
+  "scanner.cameraUnavailable": "המצלמה לא זמינה.",
+  "scanner.after": "אחרי הקריאה נביא את הערכים התזונתיים ונפתח את המוצר לרישום.",
+
+  // Profile
+  "profile.schedule": "ימי אימון",
+  "profile.scheduleIntro": "ימים שבהם אתם מתאמנים בדרך כלל יתחילו כימי אימון, עם יותר קלוריות. תמיד אפשר לשנות במסך היום.",
+  "profile.scheduleCount": "{n} ימי אימון בשבוע",
+  "profile.body": "גוף",
+  "profile.weightHint": "שקילות במסך ההתקדמות מעדכנות את המשקל כאן אוטומטית.",
+  "profile.targets": "יעדים יומיים",
+  "profile.autoCalculate": "לחשב את היעדים לפי הגוף והמטרה שלי",
+  "profile.customCalories": "קלוריות (קק\"ל)",
+  "profile.customProtein": "חלבון (ג׳)",
+  "profile.languageHint": "עברית או אנגלית. גם שמות המאכלים מתחלפים כשיש שם בעברית.",
+  "profile.save": "שמירת פרופיל",
+  "profile.saved": "✓ הפרופיל נשמר",
+  "profile.saveFailed": "לא הצלחנו לשמור את הפרופיל. נסו שוב.",
 };
 
 export default he;

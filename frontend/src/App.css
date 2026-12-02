@@ -2530,3 +2530,25 @@ textarea {
     height: 16px;
   }
 }
+
+.weekday-picker {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.weekday-picker button {
+  min-height: 48px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-strong);
+  background: var(--bg-deep);
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.weekday-picker button[aria-pressed="true"] {
+  border-color: rgba(255, 181, 71, 0.6);
+  background: var(--cal-soft);
+  color: var(--cal);
+}
