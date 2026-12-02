@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { logsApi } from "../api";
+import { todayLocal } from "../date";
 import { useAuth } from "../AuthContext";
 import { DashboardResponse } from "../types";
 import {
@@ -70,7 +71,7 @@ export default function DashboardPage() {
     async function load() {
       try {
         setLoading(true);
-        const date = new Date().toISOString().slice(0, 10);
+        const date = todayLocal();
         const data = await logsApi.getDashboard(date);
         setDashboard(data as DashboardResponse);
       } catch (err: any) {

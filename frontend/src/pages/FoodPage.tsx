@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { logsApi, foodsApi, mealsApi } from "../api";
+import { todayLocal } from "../date";
 import {
   IconBarcode,
   IconBowl,
@@ -108,7 +109,7 @@ export default function FoodPage() {
   }>(null);
 
   // Log state
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayLocal());
   const [entries, setEntries] = useState<any[]>([]);
   const [isWorkoutDay, setIsWorkoutDay] = useState(false);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
