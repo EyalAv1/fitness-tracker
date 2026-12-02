@@ -569,6 +569,7 @@ label.checkbox {
   padding: 10px 20px;
   font-weight: 700;
   white-space: nowrap;
+  text-decoration: none;
   transition:
     transform 0.12s ease,
     background-color 0.15s ease,
