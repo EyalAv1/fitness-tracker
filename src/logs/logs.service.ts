@@ -154,12 +154,32 @@ export class LogsService {
     return unitsValue * gramsPerUnit;
   }
 
+  /** Day of week (0 = Sunday) for a YYYY-MM-DD string, timezone-independent. */
+  private weekdayOf(date: string) {
+    return new Date(`${date}T12:00:00Z`).getUTCDay();
+  }
+
   private async loadDailyLog(userId: string, date: string) {
     if (!date) date = new Date().toISOString().slice(0, 10);
 
+    const existing = await this.prisma.dailyLog.findUnique({
+      where: { userId_date: { userId, date } },
+      include: this.logInclude,
+    });
+    if (existing) return existing;
+
+    // New day: start it as a workout day if it's on the user's schedule.
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { workoutDays: true },
+    });
+    const isWorkoutDay = (user?.workoutDays || []).includes(
+      this.weekdayOf(date),
+    );
+
     return this.prisma.dailyLog.upsert({
       where: { userId_date: { userId, date } },
-      create: { userId, date, isWorkoutDay: false },
+      create: { userId, date, isWorkoutDay },
       update: {},
       include: this.logInclude,
     });

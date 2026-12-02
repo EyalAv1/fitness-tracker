@@ -26,6 +26,9 @@ model User {
   autoCalculate       Boolean      @default(true)
   customCalorieGoal   Int?
   customProteinGoal   Int?
+  /// Days of the week the user trains (0 = Sunday ... 6 = Saturday).
+  /// New daily logs on these days start as workout days.
+  workoutDays         Int[]        @default([])
   dailyLogs           DailyLog[]
   customMeals         Meal[]
 }

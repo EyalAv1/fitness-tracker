@@ -20,7 +20,18 @@ export class UsersService {
   }
 
   async updateUser(userId: string, data: any) {
-    return this.prisma.user.update({ where: { id: userId }, data });
+    const update = { ...data };
+    if (update.workoutDays !== undefined) {
+      const days = Array.isArray(update.workoutDays) ? update.workoutDays : [];
+      update.workoutDays = Array.from(
+        new Set(
+          days
+            .map((day: unknown) => Number(day))
+            .filter((day: number) => Number.isInteger(day) && day >= 0 && day <= 6),
+        ),
+      ).sort();
+    }
+    return this.prisma.user.update({ where: { id: userId }, data: update });
   }
 
   async getUserDashboardSettings(userId: string, isWorkoutDay: boolean) {
