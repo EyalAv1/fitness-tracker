@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { BrandMark } from "./Icons";
 import { ProgressRings } from "./ui";
+import { LanguageSwitch, useI18n } from "../i18n";
 
 export default function AuthLayout({
   headline,
@@ -13,12 +14,13 @@ export default function AuthLayout({
   wide?: boolean;
   children: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <div className="auth-page">
       <section className="auth-hero">
         <div className="brand">
           <BrandMark className="brand-mark" />
-          Fitness Tracker
+          {t("app.name")}
         </div>
         <ProgressRings
           className="auth-hero-rings"
@@ -33,7 +35,12 @@ export default function AuthLayout({
         </div>
       </section>
       <main className="auth-main">
-        <div className={`auth-card${wide ? " wide-card" : ""}`}>{children}</div>
+        <div className={`auth-card${wide ? " wide-card" : ""}`}>
+          <div className="row row-end" style={{ marginBottom: 12 }}>
+            <LanguageSwitch />
+          </div>
+          {children}
+        </div>
       </main>
     </div>
   );

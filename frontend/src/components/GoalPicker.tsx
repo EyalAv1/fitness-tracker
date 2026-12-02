@@ -1,16 +1,6 @@
-const goals = [
-  {
-    value: "GET_IN_SHAPE",
-    label: "Get in shape",
-    hint: "Lean out, feel lighter",
-  },
-  {
-    value: "GAIN_MUSCLE",
-    label: "Gain muscle",
-    hint: "Build size and strength",
-  },
-  { value: "BOTH", label: "Both", hint: "Recomp: lose fat, add muscle" },
-];
+import { useI18n } from "../i18n";
+
+const goals = ["GET_IN_SHAPE", "GAIN_MUSCLE", "BOTH"] as const;
 
 export default function GoalPicker({
   value,
@@ -19,18 +9,19 @@ export default function GoalPicker({
   value: string;
   onChange: (goal: string) => void;
 }) {
+  const { t } = useI18n();
   return (
-    <div className="goal-options" role="group" aria-label="Goal">
+    <div className="goal-options" role="group" aria-label={t("goal.label")}>
       {goals.map((goal) => (
         <button
-          key={goal.value}
+          key={goal}
           type="button"
           className="goal-option"
-          aria-pressed={value === goal.value}
-          onClick={() => onChange(goal.value)}
+          aria-pressed={value === goal}
+          onClick={() => onChange(goal)}
         >
-          {goal.label}
-          <small>{goal.hint}</small>
+          {t(`goal.${goal}`)}
+          <small>{t(`goal.${goal}.hint`)}</small>
         </button>
       ))}
     </div>

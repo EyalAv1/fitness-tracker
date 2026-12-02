@@ -8,16 +8,18 @@ import {
   IconPlus,
   IconUser,
 } from "./Icons";
+import { LanguageSwitch, TranslationKey, useI18n } from "../i18n";
 
-const navItems = [
-  { to: "/dashboard", label: "Today", icon: IconHome },
-  { to: "/food", label: "Log food", icon: IconPlus },
-  { to: "/profile", label: "Profile", icon: IconUser },
+const navItems: Array<{ to: string; label: TranslationKey; icon: typeof IconHome }> = [
+  { to: "/dashboard", label: "nav.today", icon: IconHome },
+  { to: "/food", label: "nav.log", icon: IconPlus },
+  { to: "/profile", label: "nav.profile", icon: IconUser },
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { t } = useI18n();
   const displayName = user?.name || user?.email || "";
   const initial = displayName.trim().charAt(0).toUpperCase() || "?";
 
@@ -32,13 +34,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="sidebar">
         <div className="brand">
           <BrandMark className="brand-mark" />
-          Fitness Tracker
+          {t("app.name")}
         </div>
-        <nav aria-label="Main">
+        <nav aria-label={t("nav.main")}>
           {navItems.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} className="nav-link">
               <Icon />
-              {label}
+              {t(label)}
             </NavLink>
           ))}
           <button
@@ -47,10 +49,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => navigate("/food?scan=1")}
           >
             <IconBarcode />
-            Scan barcode
+            {t("nav.scan")}
           </button>
         </nav>
         <div className="sidebar-footer">
+          <div style={{ paddingInline: 8 }}>
+            <LanguageSwitch />
+          </div>
           {user ? (
             <div className="sidebar-user">
               <div className="avatar">{initial}</div>
@@ -59,7 +64,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           ) : null}
           <button className="button button-ghost" onClick={handleLogout}>
             <IconLogout />
-            Sign out
+            {t("nav.signOut")}
           </button>
         </div>
       </aside>
@@ -68,20 +73,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <header className="topbar">
         <div className="brand">
           <BrandMark className="brand-mark" />
-          Fitness Tracker
+          {t("app.name")}
         </div>
         <div className="topbar-actions">
+          <LanguageSwitch />
           <button
             className="icon-button"
             onClick={() => navigate("/food?scan=1")}
-            aria-label="Scan a barcode"
+            aria-label={t("nav.scan")}
           >
             <IconBarcode />
           </button>
           <button
             className="icon-button"
             onClick={handleLogout}
-            aria-label="Sign out"
+            aria-label={t("nav.signOut")}
           >
             <IconLogout />
           </button>
@@ -91,19 +97,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <main className="main-content">{children}</main>
 
       {/* Mobile bottom tab bar */}
-      <nav className="tabbar" aria-label="Main">
+      <nav className="tabbar" aria-label={t("nav.main")}>
         {navItems.map(({ to, label, icon: Icon }) =>
           to === "/food" ? (
             <NavLink key={to} to={to} className="tab-link tab-link-primary">
               <span className="tab-fab">
                 <Icon />
               </span>
-              {label}
+              {t(label)}
             </NavLink>
           ) : (
             <NavLink key={to} to={to} className="tab-link">
               <Icon />
-              {label}
+              {t(label)}
             </NavLink>
           ),
         )}

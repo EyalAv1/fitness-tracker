@@ -1,0 +1,87 @@
+import type { TranslationKey } from "./en";
+
+/** Hebrew strings. Typed against en.ts so a missing key fails the build. */
+const he: Record<TranslationKey, string> = {
+  // App shell
+  "app.name": "Fitness Tracker",
+  "nav.today": "היום",
+  "nav.log": "רישום אוכל",
+  "nav.progress": "התקדמות",
+  "nav.profile": "פרופיל",
+  "nav.scan": "סריקת ברקוד",
+  "nav.signOut": "התנתקות",
+  "nav.main": "ראשי",
+  "lang.label": "שפה",
+
+  // Common
+  "common.loading": "טוען",
+  "common.save": "שמירה",
+  "common.saving": "שומר...",
+  "common.cancel": "ביטול",
+  "common.close": "סגירה",
+  "common.edit": "עריכה",
+  "common.delete": "מחיקה",
+  "common.undo": "ביטול פעולה",
+  "common.optional": "לא חובה",
+  "common.kcal": "קק\"ל",
+  "common.g": "ג׳",
+  "common.gProtein": "ג׳ חלבון",
+  "common.calories": "קלוריות",
+  "common.protein": "חלבון",
+  "common.grams": "גרם",
+  "common.today": "היום",
+  "common.yesterday": "אתמול",
+  "common.tomorrow": "מחר",
+  "common.previousDay": "היום הקודם",
+  "common.nextDay": "היום הבא",
+  "common.backToToday": "חזרה להיום",
+
+  // Goals
+  "goal.GET_IN_SHAPE": "להיכנס לכושר",
+  "goal.GET_IN_SHAPE.hint": "לרזות ולהרגיש קליל",
+  "goal.GAIN_MUSCLE": "לבנות שריר",
+  "goal.GAIN_MUSCLE.hint": "להגדיל מסה וכוח",
+  "goal.BOTH": "גם וגם",
+  "goal.BOTH.hint": "לחטב: לרדת בשומן ולבנות שריר",
+  "goal.label": "מטרה",
+
+  // Auth
+  "auth.login.headline": "לסגור את הטבעות כל יום.",
+  "auth.login.intro": "מעקב קלוריות וחלבון מול יעדים שמותאמים לגוף ולאימונים שלך.",
+  "auth.login.title": "התחברות",
+  "auth.login.subtitle": "טוב לראות אותך שוב.",
+  "auth.login.submit": "התחברות",
+  "auth.login.submitting": "מתחבר...",
+  "auth.login.failed": "ההתחברות נכשלה. בדקו את האימייל והסיסמה.",
+  "auth.login.newHere": "חדשים כאן?",
+  "auth.login.createAccount": "יצירת חשבון",
+  "auth.email": "אימייל",
+  "auth.password": "סיסמה",
+  "auth.register.headline": "בונים הרגל, יום אחרי יום.",
+  "auth.register.intro": "מגדירים מטרה פעם אחת, ואנחנו הופכים אותה ליעדי קלוריות וחלבון יומיים.",
+  "auth.register.title": "יצירת חשבון",
+  "auth.register.subtitle": "לוקח בערך דקה.",
+  "auth.register.account": "החשבון שלך",
+  "auth.register.goal": "המטרה שלך",
+  "auth.register.body": "הגוף שלך",
+  "auth.register.submit": "יצירת חשבון",
+  "auth.register.submitting": "יוצר חשבון...",
+  "auth.register.failed": "ההרשמה נכשלה",
+  "auth.register.haveAccount": "כבר יש לך חשבון?",
+  "auth.register.signIn": "התחברות",
+
+  // Body fields
+  "body.name": "שם",
+  "body.age": "גיל",
+  "body.gender": "מגדר",
+  "body.gender.MALE": "זכר",
+  "body.gender.FEMALE": "נקבה",
+  "body.gender.OTHER": "אחר",
+  "body.weight": "משקל (ק״ג)",
+  "body.height": "גובה (ס״מ)",
+  "body.autoCalculate": "לחשב את היעדים היומיים לפי הנתונים האלה",
+  "body.calorieGoal": "יעד קלוריות יומי (קק\"ל)",
+  "body.proteinGoal": "יעד חלבון יומי (ג׳)",
+};
+
+export default he;

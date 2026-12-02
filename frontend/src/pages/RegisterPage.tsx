@@ -3,9 +3,11 @@ import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import AuthLayout from "../components/AuthLayout";
 import GoalPicker from "../components/GoalPicker";
+import { useI18n } from "../i18n";
 
 export default function RegisterPage() {
   const { register } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [form, setForm] = useState({
     name: "",
@@ -35,7 +37,7 @@ export default function RegisterPage() {
       await register(form);
       navigate("/dashboard");
     } catch (err: any) {
-      setError(err.message || "Registration failed");
+      setError(err.message || t("auth.register.failed"));
     } finally {
       setSubmitting(false);
     }
@@ -44,16 +46,16 @@ export default function RegisterPage() {
   return (
     <AuthLayout
       wide
-      headline="Build the habit, one day at a time."
-      intro="Set your goal once. We'll turn it into daily calorie and protein targets."
+      headline={t("auth.register.headline")}
+      intro={t("auth.register.intro")}
     >
-      <h2>Create account</h2>
-      <p>Takes about a minute.</p>
+      <h2>{t("auth.register.title")}</h2>
+      <p>{t("auth.register.subtitle")}</p>
       <form onSubmit={handleSubmit}>
         <fieldset>
-          <legend>Your account</legend>
+          <legend>{t("auth.register.account")}</legend>
           <label>
-            Name
+            {t("body.name")}
             <input
               value={form.name}
               onChange={(e) => handleChange("name", e.target.value)}
@@ -63,7 +65,7 @@ export default function RegisterPage() {
           </label>
           <div className="grid-col-2">
             <label>
-              Email
+              {t("auth.email")}
               <input
                 value={form.email}
                 onChange={(e) => handleChange("email", e.target.value)}
@@ -74,7 +76,7 @@ export default function RegisterPage() {
               />
             </label>
             <label>
-              Password
+              {t("auth.password")}
               <input
                 value={form.password}
                 onChange={(e) => handleChange("password", e.target.value)}
@@ -87,7 +89,7 @@ export default function RegisterPage() {
         </fieldset>
 
         <fieldset>
-          <legend>Your goal</legend>
+          <legend>{t("auth.register.goal")}</legend>
           <GoalPicker
             value={form.progressGoal}
             onChange={(goal) => handleChange("progressGoal", goal)}
@@ -95,10 +97,10 @@ export default function RegisterPage() {
         </fieldset>
 
         <fieldset>
-          <legend>Your body</legend>
+          <legend>{t("auth.register.body")}</legend>
           <div className="grid-col-2">
             <label>
-              Age
+              {t("body.age")}
               <input
                 value={form.age}
                 onChange={(e) => handleChange("age", Number(e.target.value))}
@@ -109,18 +111,18 @@ export default function RegisterPage() {
               />
             </label>
             <label>
-              Gender
+              {t("body.gender")}
               <select
                 value={form.gender}
                 onChange={(e) => handleChange("gender", e.target.value)}
               >
-                <option value="MALE">Male</option>
-                <option value="FEMALE">Female</option>
-                <option value="OTHER">Other</option>
+                <option value="MALE">{t("body.gender.MALE")}</option>
+                <option value="FEMALE">{t("body.gender.FEMALE")}</option>
+                <option value="OTHER">{t("body.gender.OTHER")}</option>
               </select>
             </label>
             <label>
-              Weight (kg)
+              {t("body.weight")}
               <input
                 value={form.weightKg}
                 onChange={(e) =>
@@ -133,7 +135,7 @@ export default function RegisterPage() {
               />
             </label>
             <label>
-              Height (cm)
+              {t("body.height")}
               <input
                 value={form.heightCm}
                 onChange={(e) =>
@@ -152,12 +154,12 @@ export default function RegisterPage() {
               checked={form.autoCalculate}
               onChange={(e) => handleChange("autoCalculate", e.target.checked)}
             />
-            Calculate my daily goals from these numbers
+            {t("body.autoCalculate")}
           </label>
           {!form.autoCalculate && (
             <div className="grid-col-2">
               <label>
-                Daily calorie goal (kcal)
+                {t("body.calorieGoal")}
                 <input
                   value={form.customCalorieGoal}
                   onChange={(e) =>
@@ -168,7 +170,7 @@ export default function RegisterPage() {
                 />
               </label>
               <label>
-                Daily protein goal (g)
+                {t("body.proteinGoal")}
                 <input
                   value={form.customProteinGoal}
                   onChange={(e) =>
@@ -184,11 +186,12 @@ export default function RegisterPage() {
 
         {error ? <div className="form-error">{error}</div> : null}
         <button className="button button-block" disabled={submitting}>
-          {submitting ? "Creating account..." : "Create account"}
+          {submitting ? t("auth.register.submitting") : t("auth.register.submit")}
         </button>
       </form>
       <p className="form-note">
-        Already have an account? <Link to="/login">Sign in</Link>
+        {t("auth.register.haveAccount")}{" "}
+        <Link to="/login">{t("auth.register.signIn")}</Link>
       </p>
     </AuthLayout>
   );

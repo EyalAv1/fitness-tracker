@@ -30,8 +30,8 @@
   --danger-soft: rgba(255, 107, 107, 0.12);
 
   /* Type */
-  --font-display: "Chakra Petch", "Manrope", system-ui, sans-serif;
-  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Chakra Petch", "Rubik", "Manrope", system-ui, sans-serif;
+  --font-body: "Manrope", "Heebo", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   /* Shape */
   --radius-lg: 22px;
@@ -174,7 +174,7 @@ button {
   flex-direction: column;
   gap: 28px;
   background: rgba(10, 17, 29, 0.7);
-  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
   backdrop-filter: blur(12px);
 }
 
@@ -797,7 +797,7 @@ label.checkbox {
 
 button.list-row {
   width: 100%;
-  text-align: left;
+  text-align: start;
   color: inherit;
   transition:
     border-color 0.15s ease,
@@ -857,7 +857,7 @@ button.list-row:hover {
   display: flex;
   gap: 14px;
   align-items: center;
-  text-align: right;
+  text-align: end;
 }
 
 .macro {
@@ -920,7 +920,7 @@ button.list-row:hover {
 
 .table-list th,
 .table-list td {
-  text-align: left;
+  text-align: start;
   padding: 12px;
   border-bottom: 1px solid var(--line);
 }
@@ -1103,7 +1103,7 @@ button.list-row:hover {
 
 .search-bar .search-icon {
   position: absolute;
-  left: 14px;
+  inset-inline-start: 14px;
   top: 50%;
   width: 20px;
   height: 20px;
@@ -1113,7 +1113,7 @@ button.list-row:hover {
 }
 
 .search-bar input {
-  padding-left: 44px;
+  padding-inline-start: 44px;
   min-height: 52px;
 }
 
@@ -1201,7 +1201,7 @@ button.list-row:hover {
   border: none;
   border-bottom: 1px solid var(--line);
   background: transparent;
-  text-align: left;
+  text-align: start;
 }
 
 .suggestions button:last-child {
@@ -1389,7 +1389,7 @@ details.disclosure[open] > summary svg {
       transparent 70%
     ),
     var(--bg-deep);
-  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
 }
 
 .auth-hero h1 {
@@ -1476,7 +1476,7 @@ details.disclosure[open] > summary svg {
   border: 1px solid var(--line-strong);
   background: var(--bg-deep);
   color: var(--text);
-  text-align: left;
+  text-align: start;
   font-weight: 700;
 }
 
@@ -1591,7 +1591,7 @@ details.disclosure[open] > summary svg {
   }
 
   .auth-hero {
-    border-right: none;
+    border-inline-end: none;
     border-bottom: 1px solid var(--line);
     flex-direction: row;
     align-items: center;
@@ -1643,7 +1643,7 @@ details.disclosure[open] > summary svg {
   .list-row .list-actions {
     grid-column: 2;
     justify-content: flex-start;
-    text-align: left;
+    text-align: start;
   }
 
   .list-row.compact-mobile {
@@ -1695,7 +1695,7 @@ details.disclosure[open] > summary svg {
   border: none;
   background: transparent;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -1811,4 +1811,57 @@ details.disclosure[open] > summary svg {
   border-radius: 50%;
   background: var(--pro);
   box-shadow: 0 0 8px var(--pro);
+}
+
+/* ==========================================================================
+   Right-to-left (Hebrew)
+   ========================================================================== */
+
+[dir="rtl"] .nav-link.active {
+  box-shadow: inset -3px 0 0 var(--pro);
+}
+
+[dir="rtl"] .flip-rtl {
+  transform: scaleX(-1);
+}
+
+[dir="rtl"] details.disclosure > summary svg {
+  transform: scaleX(-1);
+}
+
+[dir="rtl"] details.disclosure[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+/* Hebrew headings read better a touch heavier and without letter-spacing */
+[lang="he"] h1,
+[lang="he"] h2,
+[lang="he"] h3,
+[lang="he"] h4 {
+  letter-spacing: 0;
+}
+
+.lang-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg-deep);
+}
+
+.lang-switch button {
+  min-width: 40px;
+  min-height: 32px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.lang-switch button[aria-pressed="true"] {
+  background: var(--surface-3);
+  color: var(--text);
 }

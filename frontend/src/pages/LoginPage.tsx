@@ -2,9 +2,11 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import AuthLayout from "../components/AuthLayout";
+import { useI18n } from "../i18n";
 
 export default function LoginPage() {
   const { login } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,7 +21,7 @@ export default function LoginPage() {
       await login(email, password);
       navigate("/dashboard");
     } catch (err: any) {
-      setError(err.message || "Sign-in failed. Check your email and password.");
+      setError(err.message || t("auth.login.failed"));
     } finally {
       setSubmitting(false);
     }
@@ -27,14 +29,14 @@ export default function LoginPage() {
 
   return (
     <AuthLayout
-      headline="Close your rings every day."
-      intro="Track calories and protein against goals built from your body and your training."
+      headline={t("auth.login.headline")}
+      intro={t("auth.login.intro")}
     >
-      <h2>Sign in</h2>
-      <p>Welcome back. Pick up where you left off.</p>
+      <h2>{t("auth.login.title")}</h2>
+      <p>{t("auth.login.subtitle")}</p>
       <form onSubmit={handleSubmit}>
         <label>
-          Email
+          {t("auth.email")}
           <input
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -45,7 +47,7 @@ export default function LoginPage() {
           />
         </label>
         <label>
-          Password
+          {t("auth.password")}
           <input
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -56,11 +58,12 @@ export default function LoginPage() {
         </label>
         {error ? <div className="form-error">{error}</div> : null}
         <button className="button button-block" disabled={submitting}>
-          {submitting ? "Signing in..." : "Sign in"}
+          {submitting ? t("auth.login.submitting") : t("auth.login.submit")}
         </button>
       </form>
       <p className="form-note">
-        New here? <Link to="/register">Create an account</Link>
+        {t("auth.login.newHere")}{" "}
+        <Link to="/register">{t("auth.login.createAccount")}</Link>
       </p>
     </AuthLayout>
   );
