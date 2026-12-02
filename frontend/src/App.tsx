@@ -5,6 +5,7 @@ import DashboardPage from "./pages/DashboardPage";
 import FoodPage from "./pages/FoodPage";
 import MealsPage from "./pages/MealsPage";
 import ProfilePage from "./pages/ProfilePage";
+import ProgressPage from "./pages/ProgressPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import { PageLoading } from "./components/ui";
@@ -54,6 +55,16 @@ function AppRoutes() {
           <RequireAuth>
             <AppShell>
               <MealsPage />
+            </AppShell>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/progress"
+        element={
+          <RequireAuth>
+            <AppShell>
+              <ProgressPage />
             </AppShell>
           </RequireAuth>
         }

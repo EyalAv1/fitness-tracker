@@ -3,6 +3,7 @@ import { useAuth } from "../AuthContext";
 import {
   BrandMark,
   IconBarcode,
+  IconChart,
   IconHome,
   IconLogout,
   IconPlus,
@@ -13,8 +14,12 @@ import { LanguageSwitch, TranslationKey, useI18n } from "../i18n";
 const navItems: Array<{ to: string; label: TranslationKey; icon: typeof IconHome }> = [
   { to: "/dashboard", label: "nav.today", icon: IconHome },
   { to: "/food", label: "nav.log", icon: IconPlus },
+  { to: "/progress", label: "nav.progress", icon: IconChart },
   { to: "/profile", label: "nav.profile", icon: IconUser },
 ];
+
+// Phone tab bar: the log button sits in the middle.
+const tabItems = [navItems[0], navItems[2], navItems[1], navItems[3]];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
@@ -79,13 +84,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <LanguageSwitch />
           <button
             className="icon-button"
-            onClick={() => navigate("/food?scan=1")}
-            aria-label={t("nav.scan")}
-          >
-            <IconBarcode />
-          </button>
-          <button
-            className="icon-button"
             onClick={handleLogout}
             aria-label={t("nav.signOut")}
           >
@@ -98,7 +96,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile bottom tab bar */}
       <nav className="tabbar" aria-label={t("nav.main")}>
-        {navItems.map(({ to, label, icon: Icon }) =>
+        {tabItems.slice(0, 2).map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} className="tab-link">
+            <Icon />
+            {t(label)}
+          </NavLink>
+        ))}
+        {tabItems.slice(2, 3).map(({ to, label, icon: Icon }) =>
           to === "/food" ? (
             <NavLink key={to} to={to} className="tab-link tab-link-primary">
               <span className="tab-fab">
@@ -113,6 +117,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </NavLink>
           ),
         )}
+        <button
+          type="button"
+          className="tab-link tab-link-button"
+          onClick={() => navigate("/food?scan=1")}
+        >
+          <IconBarcode />
+          {t("nav.scanShort")}
+        </button>
+        {tabItems.slice(3).map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} className="tab-link">
+            <Icon />
+            {t(label)}
+          </NavLink>
+        ))}
       </nav>
     </div>
   );

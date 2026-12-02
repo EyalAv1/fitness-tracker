@@ -286,7 +286,7 @@ button {
   z-index: 40;
   height: calc(var(--tabbar-height) + var(--safe-bottom));
   padding: 0 8px var(--safe-bottom);
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   align-items: center;
   background: rgba(10, 17, 29, 0.92);
   border-top: 1px solid var(--line);
@@ -2276,5 +2276,257 @@ textarea {
 
   .log-context {
     align-items: stretch;
+  }
+}
+
+.tab-link-button {
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   Progress page
+   ========================================================================== */
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.stat-tile {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.stat-tile svg {
+  width: 22px;
+  height: 22px;
+}
+
+.stat-tile strong {
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+.stat-tile > span:last-child {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.stat-pair {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.stat-pair strong {
+  font-size: 1.5rem;
+}
+
+.consistency {
+  display: grid;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.consistency-row {
+  display: grid;
+  grid-template-columns: repeat(7, 34px);
+  gap: 6px;
+}
+
+.consistency-head span {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+
+.consistency-cell {
+  display: inline-block;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+}
+
+.consistency-cell.future {
+  opacity: 0.35;
+}
+
+.consistency-cell.logged {
+  background: var(--surface-3);
+}
+
+.consistency-cell.protein {
+  background: rgba(61, 224, 208, 0.45);
+  border-color: transparent;
+}
+
+.consistency-cell.closed {
+  background: var(--pro);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 3px var(--cal);
+}
+
+.consistency-cell.today {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.consistency-legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.consistency-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.consistency-legend .consistency-cell {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+}
+
+.chart {
+  display: grid;
+  gap: 6px;
+}
+
+.chart svg {
+  width: 100%;
+  height: auto;
+  direction: ltr;
+  overflow: visible;
+}
+
+.chart-readout {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 28px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.chart-readout strong {
+  color: var(--text);
+  font-size: 1.15rem;
+}
+
+.chart-readout small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.chart-grid {
+  stroke: var(--line);
+  stroke-dasharray: 3 4;
+}
+
+.chart-axis {
+  stroke: var(--line-strong);
+}
+
+.chart-goal {
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+
+.chart-crosshair {
+  stroke: var(--line-strong);
+}
+
+.chart-tick {
+  fill: var(--text-faint);
+  font-size: 13px;
+  font-family: var(--font-body);
+}
+
+.chart-bar {
+  cursor: pointer;
+  outline: none;
+}
+
+.chart-bar:focus-visible rect {
+  stroke: var(--pro);
+  stroke-width: 2;
+}
+
+.weight-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+
+.readiness {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.readiness > div {
+  display: grid;
+  gap: 6px;
+  font-size: 0.88rem;
+}
+
+.readiness small {
+  color: var(--text-faint);
+}
+
+@media (max-width: 900px) {
+  .stat-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .weight-form,
+  .readiness {
+    grid-template-columns: 1fr;
+  }
+
+  .consistency-row {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .consistency {
+    width: 100%;
+  }
+
+  .consistency-cell {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .consistency-legend .consistency-cell {
+    width: 16px;
+    height: 16px;
   }
 }
