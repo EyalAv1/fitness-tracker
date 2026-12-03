@@ -16,6 +16,7 @@ import { WeightsService } from "./weights/weights.service";
 import { WeightsController } from "./weights/weights.controller";
 import { AiService } from "./ai/ai.service";
 import { AiController } from "./ai/ai.controller";
+import { HealthController } from "./health/health.controller";
 
 @Module({
   controllers: [
@@ -27,6 +28,7 @@ import { AiController } from "./ai/ai.controller";
     AuthController,
     WeightsController,
     AiController,
+    HealthController,
   ],
   providers: [
     PrismaService,
