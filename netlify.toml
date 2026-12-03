@@ -1,5 +1,4 @@
 # Netlify: builds and serves the React frontend from /frontend.
-# Set VITE_API_BASE_URL (the Render API URL) in the Netlify site settings.
 [build]
   base = "frontend"
   command = "npm run build"
@@ -7,6 +6,8 @@
 
 [build.environment]
   NODE_VERSION = "20"
+  # Public URL of the NestJS API on Render (not a secret: it ships in the JS bundle)
+  VITE_API_BASE_URL = "https://fitness-tracker-api-bkxq.onrender.com"
 
 # Single-page app: let React Router handle every path.
 [[redirects]]
